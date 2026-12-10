@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { isEditableColumn } from '../columns/editable';
 import { SheetGrip } from './SheetGrip';
 import { parseCellValue, parseDelimited } from '../core/clipboard';
+import { detectHeaderRow, normaliseHeader } from '../core/headerDetect';
 import { refreshTable, type RefreshPolicy } from '../import/refreshTable';
 import {
   countConflictChoices,
@@ -117,6 +118,15 @@ export function ImportDialog({
     {},
   );
   const [error, setError] = useState('');
+
+  // A file's header row is not always the first one. Detect it once per file,
+  // so a manual pick of a different row is not overwritten on every render.
+  const autoHeaderMatrix = useRef<string[][] | null>(null);
+  useEffect(() => {
+    if (!matrix || autoHeaderMatrix.current === matrix) return;
+    autoHeaderMatrix.current = matrix;
+    setHeaderRow(detectHeaderRow(matrix));
+  }, [matrix]);
 
   const mappingConfigs = mode === 'update' ? updateConfigs : targetConfigs;
 
@@ -288,9 +298,9 @@ export function ImportDialog({
       const remembered = sameHeaders ? stored?.columns[header] : undefined;
       const config = mappingConfigs.find(
         (candidate) =>
-          normalize(candidate.label) === normalize(header) ||
-          normalize(candidate.key) === normalize(header) ||
-          normalize(candidate.id) === normalize(header),
+          normaliseHeader(candidate.label) === normaliseHeader(header) ||
+          normaliseHeader(candidate.key) === normaliseHeader(header) ||
+          normaliseHeader(candidate.id) === normaliseHeader(header),
       );
       next[index] =
         remembered && mappingConfigs.some((entry) => entry.id === remembered)

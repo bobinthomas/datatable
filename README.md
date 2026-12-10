@@ -267,6 +267,15 @@ view.
 - Row actions are available on saved imported tables (the built-in demo is
   read-only); each action is one undoable structural step and is persisted.
 
+### Paste
+
+- **Positional paste** writes a clipboard block into the grid from the active
+  cell, one undoable batch, skipping non-editable cells.
+- **Paste by header row.** A block whose first row names columns we know (an ERP
+  export) is applied by header name, so reordered or partial exports land on
+  the right columns; unmatched columns are reported. A plain block with no
+  header is pasted by position as before.
+
 ### Change log
 
 - **Every committed cell change is recorded** with when, who, the row, the
@@ -348,6 +357,13 @@ view.
 - **CSV, TSV and Excel (.xlsx)** input, including multiple sheets, shared/rich
   strings and deflate-compressed workbooks.
 - Header-row selector for files with title rows, sheet selector for workbooks.
+  The dialog also guesses the header row among the first five rows, so a file
+  whose first rows are titles or a stray data row maps itself; the selector
+  still overrides the guess.
+- **Header-row mapping.** When the file's header names match the table's columns
+  (by normalised name), the mapping is pre-filled; the remembered mapping from
+  the last import of the same table is preferred when the headers are identical.
+  Unmatched columns are reported and skipped, not dropped silently.
 - **Schema inference** per column: text, number, currency (symbol/thousands
   handling) and percent (stored numerically, averaged by default); numeric
   columns get right alignment, range filters and a total. Blank and repeated

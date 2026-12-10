@@ -204,6 +204,25 @@ Files: `src/table/core/baselineDigest.test.ts`, `src/table/state/baseline.test.t
 | TC-BASE-07 | Set, store, clear | Mark written per table, read back, cleared; another table keeps its own | Pass |
 | TC-BASE-08 | Damaged stored mark | Bad timestamp or bad JSON reads as no baseline; a missing name reads as `Unknown` | Pass |
 
+## 4c3. Paste and import by header row
+
+File: `src/table/core/headerDetect.test.ts`.
+
+| ID | Case | Expected | Result |
+| --- | --- | --- | --- |
+| TC-HDR-01 | Normalise | Trims, lower-cases and collapses punctuation to spaces | Pass |
+| TC-HDR-02 | Header row kept | A first row of text headers scores highest, so index 0 is returned | Pass |
+| TC-HDR-03 | Leading data row | A data row followed by a header row returns index 1 | Pass |
+| TC-HDR-04 | No header | An all-numeric matrix returns 0 | Pass |
+| TC-HDR-05 | Map by name | Matching and unknown headers map to column ids or `''` | Pass |
+| TC-HDR-06 | Renamed header | `Unit Price` matches a column labelled `Unit price` | Pass |
+
+Browser check (Playwright, Chromium):
+
+| ID | Case | Expected | Result |
+| --- | --- | --- | --- |
+| TC-SMOKE-17 | Paste by header row | Pasting `sku\tprice` followed by `SKU-1\t999` reports “using the header row” and writes 999 into the price cell | Pass |
+
 ## 4d. What-if scenarios (`scenario`)
 
 File: `src/table/core/scenario.test.ts` — the preview the Global Adjustments bar opens.

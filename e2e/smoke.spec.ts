@@ -257,6 +257,22 @@ test.describe('variant pricing table', () => {
     await expect(log.getByText(/price \+10/)).toBeVisible();
   });
 
+  test('pastes a block that carries its own header row', async ({
+    page,
+    context,
+  }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await importSmoke(page);
+
+    await page.evaluate(async () => {
+      await navigator.clipboard.writeText('sku\tprice\nSKU-1\t999');
+    });
+    await cell(page, '101').click();
+    await page.keyboard.press('Control+v');
+    await expect(page.getByText(/using the header row/)).toBeVisible();
+    await expect(cell(page, '999')).toBeVisible();
+  });
+
   test('copies the selected range with a real Ctrl+C', async ({
     page,
     context,

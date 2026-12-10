@@ -790,13 +790,24 @@ Four recommendations from the same review (#27's server half, #30's real-device 
       the panel says so; and a no-op commit (open a cell, press Enter) is still written to the
       log and the undo stack — the digest ignores it, the log does not.
     Covered by TC-BASE-01…09 and TC-SMOKE-16.
-40. **Paste and import by header row.** Column mapping is the slowest part of a real import, and
-    a block pasted from an ERP export carries its own header line. Approach: detect a header row
-    in a pasted block and in the first CSV/XLSX line, then pre-fill the existing mapping dialog
-    by normalised header name, reusing the mapping refresh already remembers per table. Why:
-    removes a per-import ritual without inventing a new importer. Trade-off: a wrong guess is
-    worse than no guess — the mapping stays visible and editable, and unmatched columns are
-    reported rather than dropped.
+40. **Paste and import by header row.** ✅ Done: header rows are detected and mapped by name.
+    - `src/table/core/headerDetect.ts` holds `normaliseHeader`, `detectHeaderRow` and
+      `matchHeadersToColumns`: the first picks the header among the first five rows (text,
+      unique cells, scored); the second maps each header cell to a column by normalised name.
+    - The import dialog runs `detectHeaderRow` once per file and sets the header-row selector,
+      while the selector still overrides the guess. Mapping uses `normaliseHeader`, so "Unit
+      Price" matches "unit price"; the remembered mapping still wins when the headers are
+      identical.
+    - Paste: `pasteAt` treats the first clipboard row as a header when it names at least one
+      known column and is not all numbers; the rest is applied by header name, and unmatched
+      columns are reported. A block with no header is pasted by position as before.
+    - Why: removes a per-import ritual without inventing a new importer. Trade-off: a wrong
+      guess is worse than no guess — the mapping stays visible and editable, unmatched columns
+      are reported rather than dropped, and the paste status says whether it used the header.
+      Also open: header detection is heuristic (text and uniqueness only); a data row that
+      happens to name a column can be misread as a header, so the dialog keeps the selector and
+      paste keeps the positional fallback.
+    Covered by TC-HDR-01…06 and TC-SMOKE-17.
 41. **Structural undo that survives a reload.** #26 persists cell and refresh-reset steps only;
     row add/insert/duplicate/delete and column-layout changes undo through in-memory closures,
     and redo starts empty after a reload. Why: a row delete that cannot be undone after a

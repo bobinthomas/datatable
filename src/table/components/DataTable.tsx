@@ -172,6 +172,7 @@ import { PaginationBar } from './PaginationBar';
 import { startPointerResize } from './pointerResize';
 import { SelectionBar } from './SelectionBar';
 import { buildCsv } from '../export/csv';
+import { matchHeadersToColumns } from '../core/headerDetect';
 import {
   buildPrintDocument,
   buildTableHtml,
@@ -1629,12 +1630,38 @@ export function DataTable({
       return;
     }
 
+    // A pasted block may carry its own header line (an ERP export does). When
+    // the first row names columns we know, map the rest by header name instead
+    // of by position, so a reordered or partial export still lands right.
+    const firstRow = clipboardRows[0];
+    const dataRows = clipboardRows.slice(1);
+    const configs = layout.map((item) => item.config);
+    const headerMap = matchHeadersToColumns(firstRow, configs);
+    const matchedCount = Object.values(headerMap).filter(Boolean).length;
+    const firstRowIsHeader =
+      dataRows.length > 0 &&
+      matchedCount >= 1 &&
+      firstRow.some((cell) => {
+        const trimmed = cell.trim();
+        return trimmed !== '' && !Number.isFinite(Number(trimmed));
+      });
+
+    const rowsToProcess = firstRowIsHeader ? dataRows : clipboardRows;
+    const targetForCell = (columnIndex: number): number => {
+      if (!firstRowIsHeader) return startColumn + columnIndex;
+      const configId = headerMap[columnIndex];
+      if (!configId) return -1;
+      return configs.findIndex((config) => config.id === configId);
+    };
+
     const edits: CellEdit[] = [];
-    clipboardRows.forEach((cells, rowOffset) => {
+    rowsToProcess.forEach((cells, rowOffset) => {
       const row = rows[startRow + rowOffset];
       if (!row) return;
-      cells.forEach((raw, columnOffset) => {
-        const item = layout[startColumn + columnOffset];
+      cells.forEach((raw, columnIndex) => {
+        const layoutIndex = targetForCell(columnIndex);
+        if (layoutIndex < 0) return;
+        const item = layout[layoutIndex];
         if (!item || !canEditColumn(item.config)) return;
         const next = parseCellValue(item.config, raw);
         if (next === undefined) return;
@@ -1660,8 +1687,13 @@ export function DataTable({
       return;
     }
     recordBatchEdit(edits, 'Paste block', 'paste');
+    const unmatched = firstRowIsHeader
+      ? firstRow.length - matchedCount
+      : 0;
     showStatus(
-      `Pasted ${edits.length} cells from ${clipboardRows.length} clipboard rows.`,
+      `Pasted ${edits.length} cells from ${rowsToProcess.length} clipboard rows${
+        firstRowIsHeader ? ' using the header row' : ''
+      }${unmatched > 0 ? ` · ${unmatched} columns skipped` : ''}.`,
     );
   };
 
