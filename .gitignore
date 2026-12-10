@@ -1,0 +1,14 @@
+node_modules
+dist
+dist-ssr
+*.local
+.DS_Store
+
+test-results
+playwright-report
+.freebuff
+.dev.pid
+dev.log
+dev-server.log
+screens
+versions
