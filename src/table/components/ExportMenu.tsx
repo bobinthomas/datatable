@@ -11,6 +11,8 @@ export interface ExportMenuProps {
   rowCount: number;
   onCsv: () => void;
   onXlsx: () => void;
+  /** Self-contained HTML file of the view (roadmap item 38). */
+  onHtml: () => void;
   onCopyTable: () => void;
   onPrint: () => void;
 }
@@ -45,6 +47,7 @@ export function ExportMenu({
   rowCount,
   onCsv,
   onXlsx,
+  onHtml,
   onCopyTable,
   onPrint,
 }: ExportMenuProps) {
@@ -96,6 +99,12 @@ export function ExportMenu({
               onClick={() => run(onXlsx)}
             />
             <MenuItem
+              label="Download HTML"
+              hint="snapshot"
+              disabled={disabled}
+              onClick={() => run(onHtml)}
+            />
+            <MenuItem
               label="Copy as table"
               hint="formatted"
               disabled={disabled}
@@ -109,7 +118,8 @@ export function ExportMenu({
             />
             <p className="px-2 pt-1 text-[9.5px] leading-snug text-slate-400">
               Visible columns of the filtered view. Excel keeps numbers and
-              currency formatting; copy and print show values as displayed.
+              currency formatting; copy, print and the HTML snapshot show values
+              as displayed.
             </p>
           </div>
         </>

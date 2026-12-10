@@ -412,8 +412,13 @@ view.
 - **Print** builds a static copy of the whole view on `beforeprint` under a print
   stylesheet — the grid body is virtualised, so printing its DOM would only ever
   show the rows currently on screen.
-- CSV, Excel, **Copy as table** and **Print** all cover the same data rows as the
-  footer: each row once, even when a product is expanded, and never a group line.
+- CSV, Excel, **Copy as table**, **Print** and **Download HTML** all cover the same
+  data rows as the footer: each row once, even when a product is expanded, and
+  never a group line.
+- **Download HTML** writes that table as one self-contained `.html` file: the
+  stylesheet is inlined, and there are no scripts or network requests, so it opens
+  on any machine without the app. The file says it is a read-only snapshot; it is
+  a copy of the view at that moment, and later changes are not in it.
 - **Saved tables** (IndexedDB): reopen, rename, duplicate, delete; each keeps its
   own rows, edits, layout, rules, data checks, calculated columns, views and
   change log.
@@ -479,6 +484,9 @@ view.
   and an autofilter, but no colours, merged cells or formulas.
 - Printing prints the filtered view's visible columns as a static table: no page
   numbers and no repeating group rows.
+- The HTML snapshot is a dead copy: no link back to the app, and the data sits
+  inside the file. It follows print's plain table, so cell colours, conditional
+  formatting, note badges and group headings are not in it.
 - Range selection and the fill handle exist in the desktop grid, not the phone
   card view; ranges are page-local and do not survive a page, filter or sort
   change. A fill drag extends down or right only (no fill up/left), cannot write

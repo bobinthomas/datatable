@@ -438,6 +438,24 @@ test.describe('variant pricing table', () => {
     expect(bytes.subarray(0, 2).toString('latin1')).toBe('PK');
     expect(bytes.length).toBeGreaterThan(1000);
 
+    // The HTML snapshot is one self-contained document: header plus every row,
+    // styles inlined, no scripts to run.
+    await page.getByRole('button', { name: 'Export', exact: true }).click();
+    const [snapshot] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('menuitem', { name: /Download HTML/ }).click(),
+    ]);
+    expect(snapshot.suggestedFilename()).toBe('variant-pricing.html');
+    const snapshotHtml = fs.readFileSync(
+      (await snapshot.path()) as string,
+      'utf8',
+    );
+    expect(snapshotHtml.startsWith('<!doctype html>')).toBe(true);
+    expect(snapshotHtml).toContain('<style>');
+    expect(snapshotHtml).not.toContain('<script');
+    expect(snapshotHtml.match(/<tr>/g)).toHaveLength(6);
+    expect(snapshotHtml).toContain('Alpha');
+
     // Copy as table writes both flavours; the success status proves the
     // ClipboardItem was accepted, and the HTML flavour carries the header.
     await page.getByRole('button', { name: 'Export', exact: true }).click();

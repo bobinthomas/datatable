@@ -749,13 +749,25 @@ Four recommendations from the same review (#27's server half, #30's real-device 
     - Open: a server source answers `groupBy` by returning rows, not pre-built groups; and
       per-group subtotals (a group's own sum line) are still not shown. Collapsing a group also
       narrows the totals' scope to the rows it still shows, as in the flat view.
-38. **A self-contained HTML snapshot.** Everyone who reviews a price list does not have the app.
-    Approach: reuse the static-table builder behind print (`buildPrintDocument`) with inlined
-    CSS into one read-only `.html` download of the current filtered view — formatting included,
-    no scripts, no network. Why: it shares exactly what CSV already shares, but readable, so a
-    reviewer sees the same colours, deltas and badges instead of a column soup; it also needs
-    no server, which is why it ranks above the deeper sharing ideas. Trade-off: a snapshot is a
-    dead copy with no link back, and it carries the data inside the file.
+38. **A self-contained HTML snapshot.** ✅ Done: **Download HTML** in the Export menu writes
+    the current filtered view as one `.html` file.
+    - `src/table/export/htmlSnapshot.ts` wraps `buildPrintDocument` — the same table as print,
+      with the same visible columns, displayed values and numeric alignment — in a document
+      with a `<style>` block covering the print rules, the title, the "N rows · filtered view"
+      line and a fixed note that the file is a read-only copy. No script, no `<link>`, no
+      font fetch, so it opens offline and on a machine without the app.
+    - The export menu item sits beside CSV and Excel and shares their disabled state on an
+      empty view. Like print and copy, it is not paused by the data-check gate: it writes
+      values, never a data file for re-import. Filename: `variant-pricing.html`.
+    - The rows are the same `scopeRows` the footer counts, so the snapshot cannot repeat a
+      product's children or list a group line.
+    - Why: it shares exactly what CSV already shares, but readable, and it needs no server.
+      Trade-off: a snapshot is a dead copy with no link back, and the data sits inside the
+      file. Also open: the snapshot follows print's plain table, so cell tones from conditional
+      formatting, note badges and group headings are not in it; there is no "saved at" stamp
+      (the subtitle says only which view and how many rows), and the file is not gated by the
+      data-check errors that pause a CSV export.
+    Covered by TC-HTML-01…03 and TC-SMOKE-10.
 39. **A change-since-baseline digest.** After an hour of adjustments, imports and reverts no
     single screen says "47 cells changed since this morning; net price effect -3.1%". Approach:
     a baseline is a timestamped snapshot of the committed overrides; the digest walks the audit

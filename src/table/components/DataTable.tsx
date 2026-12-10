@@ -177,7 +177,8 @@ import {
   buildTableHtml,
   buildTableText,
 } from '../export/copyTable';
-import { downloadCsv } from '../export/download';
+import { downloadBlob, downloadCsv } from '../export/download';
+import { buildHtmlSnapshot } from '../export/htmlSnapshot';
 import { downloadXlsx } from '../export/xlsx';
 import { fmtPercent, moneyText } from '../format';
 import { TableFooter } from './TableFooter';
@@ -218,7 +219,7 @@ const DENSITY_ACTIVE = 'bg-slate-900 text-white';
 const DENSITY_IDLE = 'text-slate-500 hover:text-slate-900';
 
 /** The file formats the export menu writes. */
-type ExportFormat = 'csv' | 'xlsx';
+type ExportFormat = 'csv' | 'xlsx' | 'html';
 
 export interface DataTableProps {
   data: TableRow[];
@@ -1330,6 +1331,19 @@ export function DataTable({
     const filename = exportFilename(onlySelected, format);
     if (format === 'xlsx') {
       downloadXlsx(filename, configs, target, cellValue);
+      return;
+    }
+    if (format === 'html') {
+      const html = buildHtmlSnapshot(configs, target, cellValue, {
+        title: datasetName ?? 'Variant pricing',
+        subtitle: `${target.length} ${
+          target.length === 1 ? 'row' : 'rows'
+        } · filtered view`,
+      });
+      downloadBlob(
+        filename,
+        new Blob([html], { type: 'text/html;charset=utf-8' }),
+      );
       return;
     }
     downloadCsv(filename, buildCsv(configs, target, cellValue));
@@ -2812,6 +2826,7 @@ export function DataTable({
             rowCount={scopeRows.length}
             onCsv={() => exportRows(false)}
             onXlsx={() => exportRows(false, 'xlsx')}
+            onHtml={() => runExport(false, 'html')}
             onCopyTable={() => void copyFormattedTable()}
             onPrint={() => window.print()}
           />

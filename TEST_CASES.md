@@ -163,7 +163,17 @@ Browser check (Playwright, Chromium, the 5-row `smoke.csv` fixture):
 
 | ID | Case | Expected | Result |
 | --- | --- | --- | --- |
-| TC-SMOKE-10 | Export menu, Excel, copy and print | The menu reports “5 rows”; **Download CSV** downloads `variant-pricing.csv`; **Download Excel** downloads `variant-pricing.xlsx` starting with `PK` and over 1 KB; **Copy as table** reports “Copied 5 rows with headers and formatting.” and Chromium's clipboard holds a `text/html` table containing `SKU-1`; a `beforeprint` event builds `.dt-print` with 5 body rows and `Alpha` while `#root` is hidden in print media, and `afterprint` removes it | Pass |
+| TC-SMOKE-10 | Export menu, Excel, HTML, copy and print | The menu reports “5 rows”; **Download CSV** downloads `variant-pricing.csv`; **Download Excel** downloads `variant-pricing.xlsx` starting with `PK` and over 1 KB; **Download HTML** downloads `variant-pricing.html` as one document that starts with `<!doctype html>`, carries a `<style>` block and no `<script`, and holds the header plus 5 rows with `Alpha`; **Copy as table** reports “Copied 5 rows with headers and formatting.” and Chromium's clipboard holds a `text/html` table containing `SKU-1`; a `beforeprint` event builds `.dt-print` with 5 body rows and `Alpha` while `#root` is hidden in print media, and `afterprint` removes it | Pass |
+
+## 4b2. HTML snapshot
+
+File: `src/table/export/htmlSnapshot.test.ts` — the print document wrapped in one offline file.
+
+| ID | Case | Expected | Result |
+| --- | --- | --- | --- |
+| TC-HTML-01 | Document shape | Starts with `<!doctype html>`, carries the charset, an escaped `<title>` and the print heading, subtitle and table | Pass |
+| TC-HTML-02 | Self-contained | A `<style>` block holds the table's rules; no `<script>`, `<link>` or `http(s)://` anywhere | Pass |
+| TC-HTML-03 | Same cells as print | Values escaped, currency as displayed, numeric cells right-aligned, non-exportable column absent, read-only note present | Pass |
 
 ## 4c. Money formatting (`format`)
 
