@@ -36,6 +36,12 @@ import {
   type RevertPlan,
   type RevertResult,
 } from '../core/revert';
+import { buildBaselineDigest } from '../core/baselineDigest';
+import {
+  clearBaseline,
+  setBaseline,
+  useBaseline,
+} from '../state/baseline';
 import type { ColumnConfig } from '../types';
 
 const FIELD =
@@ -146,6 +152,23 @@ function showValue(
   if (config) return spokenValue(config, value);
   if (value === null || value === '') return 'blank';
   return String(value);
+}
+
+/** A signed net in the column's own formatting; the magnitude is shown. */
+function netText(config: ColumnConfig | undefined, net: number): string {
+  const rounded = Math.abs(net) < 5e-7 ? 0 : net;
+  const sign = rounded > 0 ? '+' : rounded < 0 ? '−' : '';
+  return `${sign}${showValue(Math.abs(rounded), config)}`;
+}
+
+/** Short local timestamp for the baseline line. */
+function clockText(at: number): string {
+  return new Date(at).toLocaleString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
 }
 
 /** One table row: either a batch header or a single recorded change. */
@@ -311,6 +334,24 @@ export function AuditLogDialog({
   }, [entries, rowFilter, source, query, configById, notes]);
 
   const batches = useMemo(() => groupRevertBatches(entries), [entries]);
+
+  // The digest reads the same log the list shows, so a just-recorded edit is
+  // already in it. Its net sums each change's own delta, never two totals.
+  const baseline = useBaseline(tableId);
+  const digest = useMemo(
+    () => (baseline ? buildBaselineDigest(entries, baseline) : null),
+    [entries, baseline],
+  );
+  const topNets = (digest?.byColumn ?? [])
+    .slice(0, 3)
+    .map(
+      (column) =>
+        `${column.columnLabel} ${netText(
+          configById.get(column.columnId),
+          column.net,
+        )}`,
+    );
+  const moreColumns = Math.max(0, (digest?.byColumn.length ?? 0) - topNets.length);
 
   /** Batch headers, then their entries; a batch is one block in shown order. */
   const logRows = useMemo<LogRow[]>(() => {
@@ -595,6 +636,77 @@ export function AuditLogDialog({
             downloaded.
           </p>
         ) : null}
+
+        {baseline ? (
+          <div className="border-b border-slate-200 bg-white px-3 py-2 text-[10.5px] text-slate-600">
+            <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <p className="font-medium text-slate-700">
+                  Since {clockText(baseline.at)} · set by {baseline.by}
+                </p>
+                {digest && digest.changes > 0 ? (
+                  <p>
+                    <span className="font-medium text-slate-800">
+                      {digest.cells} {digest.cells === 1 ? 'cell' : 'cells'}
+                    </span>{' '}
+                    on {digest.rows} {digest.rows === 1 ? 'row' : 'rows'} in{' '}
+                    {digest.columns}{' '}
+                    {digest.columns === 1 ? 'column' : 'columns'}
+                    {topNets.length > 0 ? ` · ${topNets.join(' · ')}` : ''}
+                    {moreColumns > 0 ? ` · +${moreColumns} more` : ''}
+                    {digest.unsummed > 0
+                      ? ` · ${digest.unsummed} not summed (not numbers)`
+                      : ''}
+                    {digest.reversals > 0
+                      ? ` · includes ${digest.reversals} undo/redo`
+                      : ''}
+                  </p>
+                ) : (
+                  <p className="text-slate-500">
+                    No changes since this baseline.
+                  </p>
+                )}
+                {entries.length > 0 &&
+                (entries[0].seq ?? 1) > 1 &&
+                entries[0].at > baseline.at ? (
+                  <p className="text-amber-700">
+                    The kept log starts after this baseline; older changes are
+                    in the dropped archive.
+                  </p>
+                ) : null}
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  className={TOOL}
+                  onClick={() => setBaseline(tableId)}
+                >
+                  Set again
+                </button>
+                <button
+                  type="button"
+                  className={TOOL}
+                  onClick={() => clearBaseline(tableId)}
+                >
+                  Clear
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white px-3 py-1.5 text-[10.5px] text-slate-600">
+            <span className="min-w-0 flex-1">
+              No baseline. Set one to summarise the changes that come after it.
+            </span>
+            <button
+              type="button"
+              className={TOOL}
+              onClick={() => setBaseline(tableId)}
+            >
+              Set baseline
+            </button>
+          </div>
+        )}
 
         {revertStatus ? (
           <p

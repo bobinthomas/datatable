@@ -234,6 +234,29 @@ test.describe('variant pricing table', () => {
     await expect(log.getByText('No changes match these filters.')).toBeVisible();
   });
 
+  test('summarises the changes after a baseline', async ({ page }) => {
+    await importSmoke(page);
+
+    // No baseline yet: the log offers one, and setting it clears the summary.
+    await page.getByRole('button', { name: /^Change log/ }).click();
+    const log = page.getByRole('dialog', { name: 'Change log' });
+    await log.getByRole('button', { name: 'Set baseline' }).click();
+    await expect(log.getByText('No changes since this baseline.')).toBeVisible();
+    await log.getByRole('button', { name: 'Close change log' }).click();
+
+    await cell(page, '101').dblclick();
+    await page.getByLabel('Edit number').fill('111');
+    await page.getByLabel('Edit number').press('Enter');
+    await expect(cell(page, '111')).toBeVisible();
+
+    // One cell, one row, one column, and the delta itself — not a total.
+    await page.getByRole('button', { name: /^Change log/ }).click();
+    await expect(
+      log.getByText(/1 cell on 1 row in 1 column/),
+    ).toBeVisible();
+    await expect(log.getByText(/price \+10/)).toBeVisible();
+  });
+
   test('copies the selected range with a real Ctrl+C', async ({
     page,
     context,

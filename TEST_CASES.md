@@ -188,6 +188,22 @@ XLSX all read.
 | TC-FMT-04 | Defaults | `DEFAULT_CURRENCY` is `RWF`, `DEFAULT_LOCALE` is `en-US`, `fmtCurrency` delegates | Pass |
 | TC-FMT-05 | Unsupported locale | `zz-ZZ` is well-formed but unsupported, so `isSupportedLocale` says no and the value falls back to `en-US` grouping (`$ 1,234.50`) instead of following the browser's own locale | Pass |
 
+## 4c2. Change-since-baseline digest
+
+Files: `src/table/core/baselineDigest.test.ts`, `src/table/state/baseline.test.ts`.
+
+| ID | Case | Expected | Result |
+| --- | --- | --- | --- |
+| TC-BASE-01 | Reading numbers | Finite numbers and numeric strings read; blanks, `RF 4.50`, `null`, booleans and `NaN` do not | Pass |
+| TC-BASE-02 | Scope | Only entries after the mark count; earlier entries and “Before tracking” seeds are out | Pass |
+| TC-BASE-03 | Cells, not changes | Three changes to two cells give 2 cells, 2 rows, 3 changes | Pass |
+| TC-BASE-04 | Net per column | Per-cell deltas summed per column; up/down counted; columns ordered by absolute net | Pass |
+| TC-BASE-05 | Non-numeric sides | Text and blank sides counted as “not summed”, left out of the net; numeric strings summed | Pass |
+| TC-BASE-06 | Reversal | An edit plus its undo nets zero and is counted as one reversal | Pass |
+| TC-BASE-09 | No-op commit | A logged commit with the same value on both sides is not a change | Pass |
+| TC-BASE-07 | Set, store, clear | Mark written per table, read back, cleared; another table keeps its own | Pass |
+| TC-BASE-08 | Damaged stored mark | Bad timestamp or bad JSON reads as no baseline; a missing name reads as `Unknown` | Pass |
+
 ## 4d. What-if scenarios (`scenario`)
 
 File: `src/table/core/scenario.test.ts` — the preview the Global Adjustments bar opens.
@@ -231,6 +247,7 @@ Browser check (Playwright, Chromium, the 5-row `smoke.csv` fixture):
 | TC-SMOKE-12 | Row and batch notes | One selected row gets a note from the bar; the status reads “Row note saved.”, a badge labelled “Row note: …” appears, and **Edit note** reopens the text. An adjustment's batch takes a note in the change log; the note line shows the text and author, and searching `raised` keeps the batch while a search for an unknown reason shows “No changes match these filters.” | Pass |
 | TC-SMOKE-13 | Grouped query | Grouping by name shows the group line and its row; **Collapse all** hides the row and **Expand all** brings it back; a search keeps the matching row and its group and drops the other groups | Pass |
 | TC-SMOKE-14 | Note lifecycle | A row note shows one badge; **Duplicate** gives two; deleting the copy leaves one; Ctrl+Z brings the row and its note back | Pass |
+| TC-SMOKE-16 | Changes after a baseline | With no baseline the log offers **Set baseline**; after setting it the panel reads “No changes since this baseline.”; editing `101` to `111` then reopening the log shows “1 cell on 1 row in 1 column · price +10” | Pass |
 | TC-SMOKE-15 | Grouped view counts each row once | On the demo grouped by its first column: the footer totals, the pager total, the Export menu label, the CSV data lines, the printed rows and “Apply to N rows” all read the same number (33); a group line has no selection checkbox | Pass |
 
 ## 5. Column layout state

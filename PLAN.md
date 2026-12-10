@@ -768,14 +768,28 @@ Four recommendations from the same review (#27's server half, #30's real-device 
       (the subtitle says only which view and how many rows), and the file is not gated by the
       data-check errors that pause a CSV export.
     Covered by TC-HTML-01…03 and TC-SMOKE-10.
-39. **A change-since-baseline digest.** After an hour of adjustments, imports and reverts no
-    single screen says "47 cells changed since this morning; net price effect -3.1%". Approach:
-    a baseline is a timestamped snapshot of the committed overrides; the digest walks the audit
-    log since it and summarises cells/rows/columns touched, sources, and the per-column net
-    effect, with revert-to-baseline planned on top of #18's machinery. Why: it is the summary a
-    reviewer asks for, and it makes the log's 1,000 entries answerable at a glance. Trade-off:
-    "net effect" has to be defined per cell for non-additive columns (sum the deltas, do not
-    subtract totals), or the figure will be wrong in exactly the way #33 is.
+39. **A change-since-baseline digest.** ✅ Done: the change log now opens with what moved since
+    a baseline.
+    - `src/table/state/baseline.ts` keeps one mark per table (`{ at, by }`, stored per table,
+      reactive). Setting one writes no values: the difference is the log's own entries after
+      the mark, so the summary cannot drift from the history it describes.
+    - `src/table/core/baselineDigest.ts` walks the entries after the mark and returns distinct
+      cells, rows and columns, changes per source, and a per-column net. Net sums each change's
+      own delta (`next - previous`), never the difference of two totals, so a percent column
+      and a cell edited then undone both come out right. A cell with a non-numeric side is
+      counted as "not summed" rather than dropped. A commit that did not move the value is not
+      counted at all.
+    - The panel sits under the log's header: "Since <time> · set by <name>", the counts, the
+      three largest nets with "+N more", "not summed" and undo/redo counts, and buttons to set
+      the baseline again or clear it. If the kept log starts after the baseline, the panel says
+      older changes are in the dropped archive.
+    - Why: it is the summary a reviewer asks for, and it makes 1,000 log entries answerable at a
+      glance. Trade-off: the net is per column and in the column's own units — it answers "how
+      much moved", not "what the total would be now". Also open: revert-to-baseline is not built
+      (it would plan through `core/revert`); a baseline older than the kept log undercounts and
+      the panel says so; and a no-op commit (open a cell, press Enter) is still written to the
+      log and the undo stack — the digest ignores it, the log does not.
+    Covered by TC-BASE-01…09 and TC-SMOKE-16.
 40. **Paste and import by header row.** Column mapping is the slowest part of a real import, and
     a block pasted from an ERP export carries its own header line. Approach: detect a header row
     in a pasted block and in the first CSV/XLSX line, then pre-fill the existing mapping dialog

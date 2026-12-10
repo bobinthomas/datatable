@@ -285,8 +285,15 @@ view.
   or were added, and how many columns were added. The batch header in the log
   shows that line, the entries store it, and the exported CSV carries `File` and
   `Key` columns.
+- **Baseline.** Set one in the change log and the panel above the list says what
+  moved since then: how many cells, rows and columns, the changes per source, and
+  the net effect per column. The net adds each change's own delta, so a cell
+  edited and undone nets zero, and a percent column is not double-counted. Cells
+  with text on one side are counted as “not summed” instead of being left out
+  silently. Set the baseline again to start a new window, or clear it.
 - The log is stored with the table, capped at the newest 1,000 changes, and is
-  included in JSON backups and copied when a table is duplicated.
+  included in JSON backups and copied when a table is duplicated. A baseline is
+  a mark in this browser, not part of a backup.
 - **Nothing falls off silently.** Entries pushed out by the cap are parked in a
   separate archive (its own 1,000-entry limit) that survives reloads: the table
   says so in a status message, the dialog names how many were dropped, **Download
@@ -498,6 +505,11 @@ view.
   Row templates are local to this browser and one table, are not included in JSON
   backups, and rows copied into another table cannot be undone from the source —
   delete them in the target table instead.
+- The baseline digest is a summary of the log, not a second history: a baseline
+  older than the kept 1,000 changes undercounts, and the panel says so. Net
+  effects are per column and in the column's own units; revert-to-baseline is not
+  built yet. Opening a cell and pressing Enter without typing still writes a
+  log entry (the digest ignores it, the log shows it).
 - The undo stack keeps each table's newest 20 cell-edit and refresh-reset steps
   in this browser; older steps, and structural steps (column layout, row
   add/insert/duplicate/delete), last only for the session and are not part of
