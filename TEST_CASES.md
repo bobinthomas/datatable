@@ -221,6 +221,7 @@ Browser check (Playwright, Chromium):
 
 | ID | Case | Expected | Result |
 | --- | --- | --- | --- |
+| TC-SMOKE-18 | Structural undo survives reload | Adding a row, reloading the page, then pressing Ctrl+Z removes the added row and the count returns to 5 | Pass |
 | TC-SMOKE-17 | Paste by header row | Pasting `sku\tprice` followed by `SKU-1\t999` reports “using the header row” and writes 999 into the price cell | Pass |
 
 ## 4d. What-if scenarios (`scenario`)

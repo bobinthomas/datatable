@@ -93,6 +93,7 @@ import {
   recordBatchEdit,
   recordStructuralChange,
   setAuditTableId,
+  setStructuralHandlers,
   useEditHistoryHotkeys,
   useEditVersion,
   type CellEdit,
@@ -316,6 +317,7 @@ export function DataTable({
         label,
         scope: storageScope,
         mergeKey,
+        payload: { type: 'columns', before: previous, after: next },
         undo: () => replaceColumnState(previous),
         redo: () => replaceColumnState(next),
       });
@@ -473,8 +475,15 @@ export function DataTable({
   // has no log of its own.
   useEffect(() => {
     setAuditTableId(storageScope ?? null);
-    return () => setAuditTableId(null);
-  }, [storageScope]);
+    setStructuralHandlers({
+      onRowsChange: onRowsChange ?? (() => undefined),
+      replaceColumnState,
+    });
+    return () => {
+      setAuditTableId(null);
+      setStructuralHandlers(null);
+    };
+  }, [storageScope, onRowsChange, replaceColumnState]);
 
   // Switching tables remounts this component (keyed by table id). A refresh
   // keeps the same mount, so its existing layout, view and undo stay intact.
@@ -1746,6 +1755,7 @@ export function DataTable({
     recordStructuralChange({
       label: 'Add row',
       scope: storageScope,
+      payload: { type: 'rows', before, after },
       undo: () => onRowsChange(before),
       redo: () => onRowsChange(after),
     });
@@ -1784,6 +1794,7 @@ export function DataTable({
     recordStructuralChange({
       label: `Insert ${count === 1 ? 'row' : `${count} rows`} ${side}`,
       scope: storageScope,
+      payload: { type: 'rows', before, after: plan.rows },
       undo: () => onRowsChange(before),
       redo: () => onRowsChange(plan.rows),
     });
@@ -1841,6 +1852,7 @@ export function DataTable({
     recordStructuralChange({
       label: `Insert template “${template.name}”`,
       scope: storageScope,
+      payload: { type: 'rows', before, after },
       undo: () => onRowsChange(before),
       redo: () => onRowsChange(after),
     });
@@ -1896,6 +1908,19 @@ export function DataTable({
     recordStructuralChange({
       label: ids.size === 1 ? 'Duplicate row' : `Duplicate ${ids.size} rows`,
       scope: storageScope,
+      payload: {
+        type: 'rows',
+        before,
+        after,
+        overrides: {
+          undo: { drop: createdIds },
+          redo: { merge: copiedOverrides },
+        },
+        notes: {
+          undo: { drop: createdIds },
+          redo: { merge: copiedNotes },
+        },
+      },
       undo: () => {
         onRowsChange(before);
         dropOverridesForRows(createdIds);
@@ -1928,6 +1953,19 @@ export function DataTable({
       label:
         rowIds.length === 1 ? 'Delete row' : `Delete ${rowIds.length} rows`,
       scope: storageScope,
+      payload: {
+        type: 'rows',
+        before,
+        after,
+        overrides: {
+          undo: { merge: removedOverrides },
+          redo: { drop: [...ids] },
+        },
+        notes: {
+          undo: { merge: removedNotes },
+          redo: { drop: [...ids] },
+        },
+      },
       undo: () => {
         onRowsChange(before);
         mergeOverridesForTable(importedTable.id, removedOverrides);

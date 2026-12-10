@@ -1,10 +1,17 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
+import type { ColumnState } from './columnState';
+import type { NoteRecord } from './notes';
+import type { TableRow } from '../types';
 import {
   AUDIT_SOURCES,
   appendAudit,
   type AuditProvenance,
   type AuditSource,
 } from './auditLog';
+import {
+  dropRowNotes,
+  mergeRowNotes,
+} from './notes';
 
 /** One committed cell edit (optimistic override + undo entry). */
 export interface CellEdit {
@@ -30,9 +37,31 @@ export interface CellReset {
 }
 
 /**
+ * A reversible structural change stored as data, so it survives a reload.
+ * `rows` carries the before/after row arrays (and the override and note deltas
+ * a delete or duplicate moved); `columns` carries the before/after column
+ * state. Nothing here is a closure, so the whole entry can be written to disk.
+ */
+export type StructuralPayload =
+  | {
+      type: 'rows';
+      before: TableRow[];
+      after: TableRow[];
+      overrides?: {
+        undo?: { drop?: string[]; merge?: Record<string, unknown> };
+        redo?: { drop?: string[]; merge?: Record<string, unknown> };
+      };
+      notes?: {
+        undo?: { drop?: string[]; merge?: Record<string, NoteRecord> };
+        redo?: { drop?: string[]; merge?: Record<string, NoteRecord> };
+      };
+    }
+  | { type: 'columns'; before: ColumnState; after: ColumnState };
+
+/**
  * A structural change the app applies itself (column layout, schema, rules).
- * The command log stores the two snapshots as callbacks, so Ctrl+Z reverses
- * structure with the same stack that reverses cell edits.
+ * `undo`/`redo` are kept for the in-memory step; `payload` is what makes the
+ * step survive a reload.
  */
 export interface StructuralChange {
   /** Shown in the undo toast, e.g. "Resize Price". */
@@ -41,8 +70,10 @@ export interface StructuralChange {
   scope?: string;
   /** Successive changes with the same key merge into one undo entry. */
   mergeKey?: string;
-  undo: () => void;
-  redo: () => void;
+  /** Optional data form, so the step can be replayed after a reload. */
+  payload?: StructuralPayload;
+  undo?: () => void;
+  redo?: () => void;
 }
 
 /** One undoable step in the log. */
@@ -69,8 +100,9 @@ type Command =
       mergeKey?: string;
       /** When recorded, so a drag's consecutive changes coalesce. */
       at: number;
-      undo: () => void;
-      redo: () => void;
+      payload?: StructuralPayload;
+      undo?: () => void;
+      redo?: () => void;
     };
 
 function commandRowIds(command: Command): string[] {
@@ -165,6 +197,13 @@ export function historyStorageKey(tableId: string): string {
  * closures over in-memory layout, so they are not written to disk. */
 type PersistedCommand =
   | {
+      kind: 'structural';
+      label: string;
+      scope?: string;
+      mergeKey?: string;
+      payload: StructuralPayload;
+    }
+  | {
       kind: 'cells';
       label: string;
       source: AuditSource;
@@ -173,6 +212,15 @@ type PersistedCommand =
   | { kind: 'reset'; label: string; cells: CellReset[] };
 
 function toPersisted(command: Command): PersistedCommand | null {
+  if (command.kind === 'structural' && command.payload) {
+    return {
+      kind: 'structural',
+      label: command.label,
+      scope: command.scope,
+      mergeKey: command.mergeKey,
+      payload: command.payload,
+    } as PersistedCommand;
+  }
   if (command.kind === 'cells') {
     return {
       kind: 'cells',
@@ -282,6 +330,28 @@ function parsePersistedCommand(
     typeof entry.label === 'string' && entry.label.trim() !== ''
       ? entry.label
       : 'Cell edit';
+  if (entry.kind === 'structural') {
+    const payload = entry.payload;
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+      return null;
+    }
+    const p = payload as Record<string, unknown>;
+    if (p.type === 'columns') {
+      if (!p.before || !p.after) return null;
+    } else if (p.type === 'rows') {
+      if (!Array.isArray(p.before) || !Array.isArray(p.after)) return null;
+    } else {
+      return null;
+    }
+    return {
+      kind: 'structural',
+      label,
+      scope: typeof entry.scope === 'string' ? entry.scope : undefined,
+      mergeKey: typeof entry.mergeKey === 'string' ? entry.mergeKey : undefined,
+      at: 0,
+      payload: payload as StructuralPayload,
+    };
+  }
   if (entry.kind === 'cells') {
     if (!Array.isArray(entry.edits)) return null;
     const edits = entry.edits
@@ -372,6 +442,20 @@ function subscribe(listener: () => void): () => void {
 }
 
 const key = (rowId: string, columnId: string) => `${rowId}::${columnId}`;
+
+/** Handlers that replay a persisted structural step after a reload. */
+interface StructuralHandlers {
+  onRowsChange: (rows: TableRow[]) => void;
+  replaceColumnState: (state: ColumnState) => void;
+}
+let structuralHandlers: StructuralHandlers | null = null;
+
+/** Register the row-store and column-state writers for the mounted table. */
+export function setStructuralHandlers(
+  handlers: StructuralHandlers | null,
+): void {
+  structuralHandlers = handlers;
+}
 
 /**
  * Audit scope for new edits; null disables the change log (read-only demo).
@@ -476,9 +560,39 @@ export function recordStructuralChange(change: StructuralChange): void {
     now - last.at <= MERGE_WINDOW_MS
   ) {
     // Keep the earliest undo snapshot, take the latest redo snapshot.
+    const mergedPayload = (() => {
+      if (!change.payload) return last.payload;
+      const previous = last.payload as StructuralPayload | undefined;
+      if (
+        change.payload.type === 'columns' &&
+        previous?.type === 'columns'
+      ) {
+        return {
+          type: 'columns' as const,
+          before: previous.before,
+          after: change.payload.after,
+        };
+      }
+      if (change.payload.type === 'rows' && previous?.type === 'rows') {
+        return {
+          type: 'rows' as const,
+          before: previous.before,
+          after: change.payload.after,
+          overrides: change.payload.overrides ?? previous.overrides,
+          notes: change.payload.notes ?? previous.notes,
+        };
+      }
+      return change.payload;
+    })();
     past = [
       ...past.slice(0, -1),
-      { ...last, label: change.label, at: now, redo: change.redo },
+      {
+        ...last,
+        label: change.label,
+        at: now,
+        redo: change.redo,
+        payload: mergedPayload,
+      },
     ];
     future = [];
     emit();
@@ -491,16 +605,54 @@ export function recordStructuralChange(change: StructuralChange): void {
     scope: change.scope,
     mergeKey: change.mergeKey,
     at: now,
+    payload: change.payload,
     undo: change.undo,
     redo: change.redo,
   });
 }
 
+/** Replay a persisted structural step through the registered writers. */
+function replayStructural(
+  payload: StructuralPayload,
+  direction: 'undo' | 'redo',
+  scope: string | null,
+): void {
+  if (!structuralHandlers) return;
+  if (payload.type === 'columns') {
+    structuralHandlers.replaceColumnState(
+      direction === 'undo' ? payload.before : payload.after,
+    );
+    return;
+  }
+  const rows = direction === 'undo' ? payload.before : payload.after;
+  structuralHandlers.onRowsChange(rows);
+  const action = direction === 'undo' ? payload.overrides?.undo : payload.overrides?.redo;
+  const noteAction =
+    direction === 'undo' ? payload.notes?.undo : payload.notes?.redo;
+  if (action?.merge && scope) {
+    mergeOverridesForTable(scope, action.merge);
+  }
+  if (action?.drop) {
+    dropOverridesForRows(action.drop);
+  }
+  if (noteAction?.merge && scope) {
+    mergeRowNotes(scope, noteAction.merge);
+  }
+  if (noteAction?.drop) {
+    dropRowNotes(scope ?? '', new Set(noteAction.drop));
+  }
+}
+
 /** Apply one command forward or back. Returns the row ids it touched. */
 function applyCommand(command: Command, direction: 'undo' | 'redo'): void {
   if (command.kind === 'structural') {
-    if (direction === 'undo') command.undo();
-    else command.redo();
+    if (direction === 'undo' && command.undo) {
+      command.undo();
+    } else if (direction === 'redo' && command.redo) {
+      command.redo();
+    } else if (command.payload) {
+      replayStructural(command.payload, direction, command.scope ?? null);
+    }
     emit();
     return;
   }

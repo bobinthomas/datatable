@@ -527,9 +527,10 @@ view.
   built yet. Opening a cell and pressing Enter without typing still writes a
   log entry (the digest ignores it, the log shows it).
 - The undo stack keeps each table's newest 20 cell-edit and refresh-reset steps
-  in this browser; older steps, and structural steps (column layout, row
-  add/insert/duplicate/delete), last only for the session and are not part of
-  JSON backups. The change log is durable: it holds the newest 1,000 changes per
+  in this browser. Structural steps (column layout, row add/insert/duplicate/delete)
+  are now stored too, so Ctrl+Z and Ctrl+Y survive a reload of the table; they
+  are still not part of JSON backups, and older steps fall off under the byte
+  budget. Pagination and selection are not replayed, only rows and column layout. The change log is durable: it holds the newest 1,000 changes per
   table (older ones move to a separate 1,000-entry archive that can be
   downloaded, not searched or reverted).
 - The change log's hash chain is tamper-evident, not tamper-proof: it catches an

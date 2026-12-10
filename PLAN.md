@@ -808,14 +808,24 @@ Four recommendations from the same review (#27's server half, #30's real-device 
       happens to name a column can be misread as a header, so the dialog keeps the selector and
       paste keeps the positional fallback.
     Covered by TC-HDR-01…06 and TC-SMOKE-17.
-41. **Structural undo that survives a reload.** #26 persists cell and refresh-reset steps only;
-    row add/insert/duplicate/delete and column-layout changes undo through in-memory closures,
-    and redo starts empty after a reload. Why: a row delete that cannot be undone after a
-    refresh is the last action that still feels irreversible. Approach: describe structural
-    steps as data (`{ kind: 'delete', rows: [...] }`) in the same per-table stack and replay
-    them through the existing row-store writes, keeping the 20-step cap and its size guard.
-    Trade-off: a reversible delete must persist the deleted row's values, so the stored stack
-    grows and needs a smaller cap or a compaction rule.
+41. **Structural undo that survives a reload.** ✅ Done: row and column-layout steps now
+    persist and replay after a reload.
+    - `src/table/state/editHistory.ts` gained a `StructuralPayload` (rows with before/after
+      arrays plus override and note deltas, or columns with before/after column state) and
+      `setStructuralHandlers`, which registers the mounted table's row writer and column-state
+      writer. A persisted structural step replays through those writers instead of closures.
+    - `recordStructuralChange` keeps its closure form (so existing callers and the in-memory
+      step still work) and adds an optional `payload`; `toPersisted` writes the payload when
+      present, and `applyCommand` replays it through the handlers when no closure is there
+      (i.e. after a reload). The 20-step cap and byte budget still apply.
+    - DataTable passes payloads for add, insert, template insert, duplicate, delete and column
+      layout, including the override and note deltas a duplicate or delete moves.
+    - Why: a row delete that cannot be undone after a refresh is the last action that still
+      feels irreversible. Trade-off: a reversible delete persists the deleted rows' values and
+      their overrides and notes, so the stored stack grows; the byte budget drops the oldest
+      steps first. Also open: redo is restored too (it was empty after a reload before); and
+      pagination and selection are not replayed, only the rows and column layout.
+    Covered by TC-EDT-14…17 (unchanged) and TC-SMOKE-18.
 42. **Tolerant import for real ERP exports.** Real files carry `$1,234.00`, `(12.5)`,
     `1 234,56`, `12.5%`, padded whitespace, duplicate keys and blank rows. Approach: a strict
     parser first, then a tolerant pass with currency/percent stripping, a comma-decimal
