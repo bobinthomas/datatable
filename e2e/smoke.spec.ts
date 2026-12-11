@@ -407,6 +407,35 @@ test.describe('variant pricing table', () => {
     await expect(cell(page, 'Charlie')).toBeVisible();
   });
 
+  test('shares a row template and previews its match', async ({ page }) => {
+    await importSmoke(page);
+    await page.getByRole('checkbox', { name: 'Select row' }).first().click();
+    await page.getByRole('button', { name: 'Row templates' }).click();
+    await page.getByRole('button', { name: /^Shared/ }).click();
+    page.once('dialog', (dialog) => void dialog.accept('Shared standard'));
+    await page
+      .getByRole('button', { name: 'Save selected row as shared' })
+      .click();
+    await expect(
+      page.getByRole('button', { name: /^Shared \(1\)/ }),
+    ).toBeVisible();
+
+    // The shared list survives a switch to the table list and back.
+    await page.getByRole('button', { name: /^This table/ }).click();
+    await page.getByRole('button', { name: /^Shared/ }).click();
+    await expect(
+      page.getByText('4 matched · 0 omitted').first(),
+    ).toBeVisible();
+    await page.getByRole('button', { name: /^Shared standard/ }).click();
+    await expect(
+      page.getByText('Every stored value has a column in this table.'),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Insert shared row' }).click();
+    await expect(
+      page.getByText('6 rows · 4 columns imported from CSV'),
+    ).toBeVisible();
+  });
+
   test('inserts a row above and adds a template row', async ({ page }) => {
     await importSmoke(page);
 

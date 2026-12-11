@@ -9,6 +9,8 @@ export interface RowTemplate {
 }
 
 const STORAGE_KEY = 'variant-pricing-table.row-templates.v1';
+/** Templates saved for every table live under one key, not a table scope. */
+const SHARED_STORAGE_KEY = 'variant-pricing-table.row-templates.shared.v1';
 const STORAGE_VERSION = 1;
 /** Enough presets for a real workflow without letting the key grow unbounded. */
 export const ROW_TEMPLATE_CAP = 20;
@@ -51,10 +53,9 @@ function parseTemplate(value: unknown): RowTemplate | null {
   };
 }
 
-/** Reads this table's templates; malformed entries are dropped, not fatal. */
-export function loadRowTemplates(scope?: string): RowTemplate[] {
+function readTemplates(key: string): RowTemplate[] {
   try {
-    const stored = window.localStorage.getItem(storageKey(scope));
+    const stored = window.localStorage.getItem(key);
     if (!stored) return [];
     const parsed = JSON.parse(stored) as {
       version?: unknown;
@@ -78,13 +79,10 @@ export function loadRowTemplates(scope?: string): RowTemplate[] {
   }
 }
 
-export function saveRowTemplates(
-  templates: RowTemplate[],
-  scope?: string,
-): void {
+function writeTemplates(key: string, templates: RowTemplate[]): void {
   try {
     window.localStorage.setItem(
-      storageKey(scope),
+      key,
       JSON.stringify({
         version: STORAGE_VERSION,
         templates: templates.slice(0, ROW_TEMPLATE_CAP),
@@ -92,6 +90,35 @@ export function saveRowTemplates(
     );
   } catch {
     // Private mode or a full quota: templates stay in memory for this session.
+  }
+}
+
+/** Reads this table's templates; malformed entries are dropped, not fatal. */
+export function loadRowTemplates(scope?: string): RowTemplate[] {
+  return readTemplates(storageKey(scope));
+}
+
+export function saveRowTemplates(
+  templates: RowTemplate[],
+  scope?: string,
+): void {
+  writeTemplates(storageKey(scope), templates);
+}
+
+/** Reads the templates every table can insert. */
+export function loadSharedRowTemplates(): RowTemplate[] {
+  return readTemplates(SHARED_STORAGE_KEY);
+}
+
+export function saveSharedRowTemplates(templates: RowTemplate[]): void {
+  writeTemplates(SHARED_STORAGE_KEY, templates);
+}
+
+export function clearSharedRowTemplates(): void {
+  try {
+    window.localStorage.removeItem(SHARED_STORAGE_KEY);
+  } catch {
+    // Nothing to clear.
   }
 }
 

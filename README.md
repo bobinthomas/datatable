@@ -254,9 +254,11 @@ view.
   first selected row or after the last one, as one undoable step that selects the
   new rows and jumps to their page.
 - **Row templates** — save one selected row's current values as a named template
-  in that table's **Templates** menu, then insert it as a pre-filled row. Values
-  are matched by column key, so a template still works after the schema changes,
-  and templates are stored per table in this browser.
+  in the **Templates** menu, then insert it as a pre-filled row. The menu has a
+  **This table / Shared** split: a table template stays local, and a shared
+  template can be inserted in any table. Values are matched by column key. A
+  shared template shows its matched and omitted column counts, and the preview
+  names the omitted columns before it writes a row.
 - **Copy to table…** — send the selected rows to another saved table: only
   columns whose keys that table also has receive values, rows are appended with
   the target's own ids, and the status line reports how many columns matched.
@@ -527,8 +529,8 @@ view.
   Added row ids are appended (`<tableId>-rN`) and not renumbered after a delete.
 - Insert above/below positions follow the table's stored row order, so a sorted
   or filtered view can show the new row somewhere other than where it was added.
-  Row templates are local to this browser and one table, are not included in JSON
-  backups, and rows copied into another table cannot be undone from the source —
+  Row templates are local to this browser (shared ones too) and are not included
+  in JSON backups, and rows copied into another table cannot be undone from the source —
   delete them in the target table instead.
 - The baseline digest is a summary of the log, not a second history: a baseline
   older than the kept 1,000 changes undercounts, and the panel says so. Net

@@ -2,9 +2,12 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
   addRowTemplate,
   clearRowTemplates,
+  clearSharedRowTemplates,
   loadRowTemplates,
+  loadSharedRowTemplates,
   removeRowTemplate,
   saveRowTemplates,
+  saveSharedRowTemplates,
   ROW_TEMPLATE_CAP,
   type RowTemplate,
 } from './rowTemplates';
@@ -104,5 +107,31 @@ describe('row templates', () => {
       'b',
     ]);
     expect(removeRowTemplate(templates, 'missing')).toBe(templates);
+  });
+
+  it('TC-TPL-07 keeps shared templates apart from every table', () => {
+    saveRowTemplates([template('a', 'Alpha')], 'table-a');
+    saveSharedRowTemplates([template('s', 'Standard')]);
+
+    expect(loadSharedRowTemplates().map((entry) => entry.name)).toEqual([
+      'Standard',
+    ]);
+    expect(loadRowTemplates('table-a').map((entry) => entry.name)).toEqual([
+      'Alpha',
+    ]);
+    expect(loadRowTemplates('table-b')).toEqual([]);
+
+    clearRowTemplates('table-a');
+    expect(loadSharedRowTemplates()).toHaveLength(1);
+    clearSharedRowTemplates();
+    expect(loadSharedRowTemplates()).toEqual([]);
+  });
+
+  it('TC-TPL-08 drops a malformed shared payload', () => {
+    window.localStorage.setItem(
+      'variant-pricing-table.row-templates.shared.v1',
+      JSON.stringify({ version: 1, templates: [{ id: '', name: '', values: {} }] }),
+    );
+    expect(loadSharedRowTemplates()).toEqual([]);
   });
 });

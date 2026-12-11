@@ -6,6 +6,7 @@ import {
   pickColumnValues,
   planRowTransfer,
   rowFromTemplate,
+  templateColumnMatch,
 } from './rowInsert';
 
 function column(key: string, extra: Partial<ColumnConfig> = {}): ColumnConfig {
@@ -138,5 +139,15 @@ describe('row insertion', () => {
     expect(plan.matched).toEqual([]);
     expect(plan.skipped).toEqual(['sku', 'price']);
     expect(plan.rows[0].values).toEqual({});
+  });
+
+  it('TC-INS-10 shows which template values a shared insert keeps', () => {
+    const match = templateColumnMatch(
+      { sku: 'A-1', price: 10, cost: 4, note: 'x' },
+      [...COLUMNS, column('cost', { computed: 'price * 0.4' })],
+    );
+    expect(match.matched).toEqual(['sku', 'price']);
+    // `cost` is calculated, so a stored value must not overwrite it.
+    expect(match.omitted).toEqual(['cost', 'note']);
   });
 });

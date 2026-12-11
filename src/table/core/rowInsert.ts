@@ -83,6 +83,34 @@ export function pickColumnValues(
   return picked;
 }
 
+export interface TemplateColumnMatch {
+  /** Stored keys that are columns in this table. */
+  matched: string[];
+  /** Stored keys this table has no column for; they will be omitted. */
+  omitted: string[];
+}
+
+/**
+ * Compares a template's stored keys with the target table's columns, so the
+ * menu can show what will be kept and what will be omitted before the insert.
+ * A shared template drifts when another table renames or removes a column.
+ */
+export function templateColumnMatch(
+  templateValues: Record<string, CellValue>,
+  columns: ColumnConfig[],
+): TemplateColumnMatch {
+  const keys = new Set(
+    columns.filter((config) => !config.computed).map((config) => config.key),
+  );
+  const stored = Object.keys(templateValues).filter(
+    (key) => key !== '__proto__',
+  );
+  return {
+    matched: stored.filter((key) => keys.has(key)),
+    omitted: stored.filter((key) => !keys.has(key)),
+  };
+}
+
 /** A new row built from a template, carrying only columns this table still has. */
 export function rowFromTemplate(
   templateValues: Record<string, CellValue>,

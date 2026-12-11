@@ -851,12 +851,23 @@ Four recommendations from the same review (#27's server half, #30's real-device 
       counted and named; a comma with three digits after it stays a thousands mark, and an
       ambiguous `1234,567` is refused, not guessed.
     Covered by TC-ERP-01…08, TC-IMP-20/21 and TC-SMOKE-19.
-43. **Row templates shared across tables.** Templates are per table, capped at 20 and matched by
-    column key, so the same standard variant is retyped into every new table. Approach: a
-    library-level template store with the existing key matching and an explicit "This table /
-    Shared" split in the menu, showing matched and omitted column counts before insert. Why:
-    small change, and it removes the most repeated manual step in a multi-table workflow.
-    Trade-off: shared templates drift as schemas diverge, so the preview is mandatory.
+43. **Row templates shared across tables.** ✅ Done: a shared library beside the per-table list.
+    - `rowTemplates` gained `loadSharedRowTemplates`, `saveSharedRowTemplates` and
+      `clearSharedRowTemplates`, stored under one library key (not a table scope) with the
+      same 20-template cap, validation and drop-on-malformed rules.
+    - `RowTemplateMenu` shows a **This table / Shared** tab split. The save button writes to the
+      active list (“Save selected row to this table” or “Save selected row as shared”).
+    - `templateColumnMatch` compares a template's stored keys with the current columns,
+      skipping calculated ones. Each shared template shows “N matched · M omitted”; choosing
+      one opens a preview that names the omitted columns before the row is written. Local
+      templates still insert in one click.
+    - DataTable loads the shared list at mount and routes save, insert and delete to the right
+      store, so a shared template saved in one table is available in every other table.
+    - Why: a standard variant should not be retyped into every new table. Trade-off: shared
+      templates drift as schemas diverge, so the preview is mandatory: it counts and names the
+      omitted columns, and the insert copies only keys the target table still has. Also open:
+      the shared list is local to this browser, like the per-table list, and is not part of a
+      JSON backup. Covered by TC-TPL-07/08, TC-INS-10 and TC-SMOKE-20.
 44. **A command palette.** The toolbar, menus and dialogs now expose roughly thirty actions.
     Approach: one action registry (id, label, keywords, enabled, run) built from the handlers
     the toolbar already uses, opened with Ctrl/Cmd+K and searchable. Why: cheaper than more

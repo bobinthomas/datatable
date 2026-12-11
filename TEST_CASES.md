@@ -226,6 +226,7 @@ Browser check (Playwright, Chromium):
 | --- | --- | --- | --- |
 | TC-SMOKE-18 | Structural undo survives reload | Adding a row, reloading the page, then pressing Ctrl+Z removes the added row and the count returns to 5 | Pass |
 | TC-SMOKE-17 | Paste by header row | Pasting `sku\tprice` followed by `SKU-1\t999` reports “using the header row” and writes 999 into the price cell | Pass |
+| TC-SMOKE-20 | Shared row template | Saving a row to the Shared tab shows “4 matched · 0 omitted”; the preview confirms every value matches, and the insert adds the row | Pass |
 | TC-SMOKE-19 | Tolerant ERP import | Importing `erp.csv` shows “9 values needed a tolerant number read”, “Price uses comma decimals (1.234 reads as 1234)” and “1 value could not be read in Price”; the preview marks a tolerant cell in amber; the table is created | Pass |
 
 ## 4c4. Tolerant export numbers (`parseNumericValue`)
@@ -847,6 +848,7 @@ Automated coverage: `src/table/core/rowInsert.test.ts` (9 cases) and
 | TC-INS-06 | Template capture | One value per real column, blanks as `null`, calculated columns excluded | Pass |
 | TC-INS-07 | Template insert | Template keys map onto the current schema; keys the table no longer has are ignored | Pass |
 | TC-INS-08 | Cross-table transfer | Only target keys are copied, rows get the target's id prefix and numbering, matched/skipped are reported | Pass |
+| TC-INS-10 | Shared template match | Stored keys that are current columns are matched; unknown keys and calculated columns are omitted | Pass |
 | TC-INS-09 | No shared columns | Nothing matches, every source key is reported skipped, the new row is empty | Pass |
 | TC-TPL-01 | Add a template | Name trimmed, newest first, supplied id/createdAt kept | Pass |
 | TC-TPL-02 | Invalid adds | Blank names and duplicate ids are refused and the array is returned unchanged | Pass |
@@ -854,6 +856,8 @@ Automated coverage: `src/table/core/rowInsert.test.ts` (9 cases) and
 | TC-TPL-04 | Per-table storage | Save/load/clear round-trip, one table's templates never leak into another | Pass |
 | TC-TPL-05 | Malformed payloads | Bad JSON, a wrong version and non-cell values are dropped; valid entries survive | Pass |
 | TC-TPL-06 | Remove | The matching template is removed; a missing id returns the same array | Pass |
+| TC-TPL-07 | Shared storage | A shared template loads for every table while a table list stays local; clearing one list leaves the other | Pass |
+| TC-TPL-08 | Malformed shared payload | An empty shared template is dropped, not fatal | Pass |
 
 Browser checks (Playwright, `e2e/smoke.spec.ts`, 5-row fixture):
 

@@ -67,8 +67,10 @@ import {
 import {
   addRowTemplate,
   loadRowTemplates,
+  loadSharedRowTemplates,
   removeRowTemplate,
   saveRowTemplates,
+  saveSharedRowTemplates,
   type RowTemplate,
 } from '../state/rowTemplates';
 import {
@@ -350,6 +352,9 @@ export function DataTable({
   const [copyOpen, setCopyOpen] = useState(false);
   const [templates, setTemplates] = useState<RowTemplate[]>(() =>
     loadRowTemplates(storageScope),
+  );
+  const [sharedTemplates, setSharedTemplates] = useState<RowTemplate[]>(() =>
+    loadSharedRowTemplates(),
   );
   /** Protected columns are writable only after this explicit, session unlock. */
   const [protectedUnlocked, setProtectedUnlocked] = useState(false);
@@ -1810,13 +1815,18 @@ export function DataTable({
     );
   };
 
-  const updateTemplates = (next: RowTemplate[]) => {
+  const updateTemplates = (next: RowTemplate[], shared: boolean) => {
+    if (shared) {
+      setSharedTemplates(next);
+      saveSharedRowTemplates(next);
+      return;
+    }
     setTemplates(next);
     saveRowTemplates(next, storageScope);
   };
 
-  const saveSelectedAsTemplate = () => {
-    if (!storageScope) return;
+  const saveSelectedAsTemplate = (shared: boolean) => {
+    if (!shared && !storageScope) return;
     const rows = selectedRows();
     if (rows.length !== 1) {
       showStatus('Select exactly one row to save it as a template.');
@@ -1828,17 +1838,24 @@ export function DataTable({
     if (trimmed === '') return;
     updateTemplates(
       addRowTemplate(
-        templates,
+        shared ? sharedTemplates : templates,
         trimmed,
         pickColumnValues(displayValuesForRow(row), columns),
       ),
+      shared,
     );
-    showStatus(`Saved template “${trimmed}”.`);
+    showStatus(
+      shared
+        ? `Saved shared template “${trimmed}”.`
+        : `Saved template “${trimmed}”.`,
+    );
   };
 
-  const insertTemplateRow = (templateId: string) => {
+  const insertTemplateRow = (templateId: string, shared: boolean) => {
     if (!importedTable || !onRowsChange) return;
-    const template = templates.find((entry) => entry.id === templateId);
+    const template = (shared ? sharedTemplates : templates).find(
+      (entry) => entry.id === templateId,
+    );
     if (!template) return;
     const before = data;
     const row = rowFromTemplate(
@@ -1863,8 +1880,11 @@ export function DataTable({
     showStatus(`Inserted “${template.name}” · Ctrl+Z to undo.`);
   };
 
-  const deleteTemplate = (templateId: string) => {
-    updateTemplates(removeRowTemplate(templates, templateId));
+  const deleteTemplate = (templateId: string, shared: boolean) => {
+    updateTemplates(
+      removeRowTemplate(shared ? sharedTemplates : templates, templateId),
+      shared,
+    );
   };
 
   const copySelectedRowsTo = async (targetId: string) => {
@@ -2886,6 +2906,8 @@ export function DataTable({
           {canChangeRows ? (
             <RowTemplateMenu
               templates={templates}
+              sharedTemplates={sharedTemplates}
+              columns={columns}
               selectionCount={selectedIds.size}
               onSave={saveSelectedAsTemplate}
               onInsert={insertTemplateRow}
