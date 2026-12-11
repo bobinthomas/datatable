@@ -20,7 +20,7 @@ npm install
 npm run dev        # Vite dev server, http://localhost:5173
 npm run typecheck  # tsc --noEmit
 npm test           # Vitest unit suite (350 cases)
-npm run test:e2e   # Playwright browser suite (29 cases, includes the axe gate)
+npm run test:e2e   # Playwright browser suite (33 cases, includes axe and visual checks)
 npm run build      # typecheck + production build
 ```
 
@@ -49,14 +49,19 @@ hash-chain and sync-outbox seams, and the row-source engine: 350 cases in 39
 files.
 
 The browser suite (`e2e/smoke.spec.ts`, `e2e/phone.spec.ts` and
-`e2e/a11y.spec.ts`, configured in `playwright.config.ts`) drives Chromium through
-29 tests: import, edit → undo, paste, the fill handle, refresh, the adjustments
+`e2e/a11y.spec.ts` and `e2e/visual.spec.ts`, configured in
+`playwright.config.ts`) drives Chromium through 33 tests: import, edit → undo, paste, the fill handle, refresh, the adjustments
 bar, copy-out with a real `Ctrl+C` read back from the clipboard, a per-cell
 refresh conflict review, protected/required fields, insert above plus a saved
 template row, copying a row into another saved table, the command palette, the
 phone card view and its action sheet. `@axe-core/playwright` checks the desktop
 table, the command palette, the phone card view and the action sheet, and fails
-on serious or critical WCAG A/AA violations. Every test gets a fresh browser
+on serious or critical WCAG A/AA violations. `e2e/visual.spec.ts` compares four
+screenshots: the desktop grid, the filter bar, the phone card list and an open
+phone sheet. Screenshot baselines depend on the OS fonts, so they are pinned to
+this machine; regenerate them deliberately with
+`npx playwright test e2e/visual.spec.ts --update-snapshots` instead of
+comparing across machines. Every test gets a fresh browser
 profile, so a run never touches this browser's saved tables or layouts, and the
 suite starts its own dev server on port 4173. The first run needs
 `npx playwright install chromium`.

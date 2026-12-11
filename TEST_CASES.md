@@ -235,6 +235,10 @@ Browser check (Playwright, Chromium):
 | TC-A11Y-02 | Command palette | The open palette has no serious or critical axe violation | Pass |
 | TC-A11Y-03 | Phone card view | The card list has no serious or critical axe violation | Pass |
 | TC-A11Y-04 | Phone action sheet | The open sheet has no serious or critical axe violation | Pass |
+| TC-VIS-01 | Desktop grid | 1440 × 900 screenshot of the imported grid and toolbar matches the baseline | Pass |
+| TC-VIS-02 | Filter bar | The active-search filter bar matches the baseline | Pass |
+| TC-VIS-03 | Phone cards | 390 × 844 card list matches the baseline | Pass |
+| TC-VIS-04 | Phone sheet | The open action sheet matches the baseline | Pass |
 | TC-SMOKE-21 | Palette run | Ctrl+K opens it, typing “compact” and Enter sets compact density and closes it; Escape closes without running | Pass |
 | TC-SMOKE-20 | Shared row template | Saving a row to the Shared tab shows “4 matched · 0 omitted”; the preview confirms every value matches, and the insert adds the row | Pass |
 | TC-SMOKE-19 | Tolerant ERP import | Importing `erp.csv` shows “9 values needed a tolerant number read”, “Price uses comma decimals (1.234 reads as 1234)” and “1 value could not be read in Price”; the preview marks a tolerant cell in amber; the table is created | Pass |

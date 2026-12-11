@@ -903,13 +903,18 @@ Four recommendations from the same review (#27's server half, #30's real-device 
       axe finds only part of the real problems and does not replace the manual audit (#32); it
       also fixes only rules it can test, so a passing run is a floor, not proof.
       Covered by TC-A11Y-01…04.
-46. **Visual regression for the new layouts.** #29 and #30 changed print, phone sheets and every
-    dialog's presentation, and no check notices a CSS regression in them. Approach:
-    `toHaveScreenshot` on a small set of stable surfaces (desktop grid, filter bar, phone card
-    list, an open sheet) at pinned viewports with dynamic cells masked. Why: the cheapest way
-    to stop silent layout rot in the areas that just changed. Trade-off: screenshots depend on
-    OS fonts and rendering — pin them to one machine and keep the set small, or the diffs
-    become noise nobody reads.
+46. **Visual regression for the new layouts.** ✅ Done: four screenshot fingerprints.
+    - `e2e/visual.spec.ts` runs at a pinned 1440 × 900 for the desktop grid and the filter bar
+      with an active search, and at 390 × 844 with touch metrics for the phone card list and an
+      open action sheet. It imports the same five-row fixture every time, so no cell is dynamic;
+      the cursor is hidden and moved to 0,0 before each shot.
+    - Baselines live in `e2e/visual.spec.ts-snapshots/` with the `-win32` suffix. Regenerate
+      them on purpose with `npx playwright test e2e/visual.spec.ts --update-snapshots`.
+    - Why: the phone, dialog and accessibility work changed presentation, and no other check
+      notices a CSS regression there. Trade-off: screenshots depend on the operating system's
+      fonts and rendering, so they are pinned to one machine and the set stays at four. A small
+      `maxDiffPixels` allowance stops one anti-aliased edge from failing the run, and the README
+      says to regenerate rather than compare across machines. Covered by TC-VIS-01…04.
 
 Considered in the same review and deliberately left out: real-time collaborative cursors and
 presence, AI-authored price suggestions, a charting/dashboard layer, and a plugin API. They
