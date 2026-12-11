@@ -1,5 +1,5 @@
 import type { ColumnConfig } from '../types';
-import { parseNumericValue } from './numberParse';
+import { parseNumericValue, type DecimalStyle } from './numberParse';
 
 /**
  * Parses TSV/CSV clipboard or file text into rows. Tabs win when present,
@@ -56,6 +56,7 @@ export function parseDelimited(input: string): string[][] {
 export function parseCellValue(
   config: ColumnConfig,
   raw: string,
+  style: DecimalStyle = 'dot',
 ): unknown {
   const text = raw.trim();
   if (text === '') return undefined;
@@ -67,7 +68,7 @@ export function parseCellValue(
   ) {
     // Currency labels (`RF 1,234.50`, `RWF 12`) and comma decimals
     // (`1.234,56`) come from real exports; the shared parser handles both.
-    return parseNumericValue(text)?.value;
+    return parseNumericValue(text, style)?.value;
   }
 
   return text;

@@ -222,6 +222,33 @@ describe('tableFromCsv — tolerant ERP export', () => {
     ]);
   });
 
+  it('TC-IMP-22 reads a German bare dot as thousands and reports the style', () => {
+    const table = tableFromCsv(
+      lines(
+        'Item,Price',
+        'A,"1.234,56"',
+        'B,"2.345,67"',
+        'C,"1.234"',
+        'D,"12,5"',
+      ),
+      'erp.csv',
+    );
+
+    expect(table.columns[1].dataType).toBe('number');
+    expect(table.rows[2].values.price).toBe(1234);
+    expect(table.decimalStyles?.price).toBe('comma');
+    expect(table.report?.decimalColumns).toEqual([
+      { label: 'Price', style: 'comma' },
+    ]);
+    expect(table.report?.tolerantCells).toContainEqual({
+      row: 2,
+      key: 'price',
+    });
+    expect(describeImportReport(table.report!)).toContain(
+      'Price uses comma decimals (1.234 reads as 1234)',
+    );
+  });
+
   it('TC-IMP-21 names the column of a value it could not read', () => {
     const table = tableFromCsv(
       lines('Qty', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'n/a'),

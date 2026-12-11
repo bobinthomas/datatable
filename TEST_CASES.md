@@ -76,6 +76,7 @@ File: `src/table/import/tableFromCsv.test.ts`
 | TC-IMP-19 | Generic data placement | All display data sits in `row.values`, keyed by column key | Pass |
 | TC-IMP-20 | Comma-decimal ERP file | 9 values read by the tolerant pass and reported; 1 unreadable value reported for `Price` | Pass |
 | TC-IMP-21 | Per-column unreadable count | Summary says “1 value could not be read in Qty” | Pass |
+| TC-IMP-22 | Decimal style per column | A comma-majority `Price` reads `1.234` as 1234, reports the style and marks the cell tolerant | Pass |
 
 ## 2. Delimited parsing and cell coercion (`parseDelimited`, `parseCellValue`)
 
@@ -225,7 +226,7 @@ Browser check (Playwright, Chromium):
 | --- | --- | --- | --- |
 | TC-SMOKE-18 | Structural undo survives reload | Adding a row, reloading the page, then pressing Ctrl+Z removes the added row and the count returns to 5 | Pass |
 | TC-SMOKE-17 | Paste by header row | Pasting `sku\tprice` followed by `SKU-1\t999` reports “using the header row” and writes 999 into the price cell | Pass |
-| TC-SMOKE-19 | Tolerant ERP import | Importing `erp.csv` shows “9 values read with a comma decimal or mixed separators” and “1 value could not be read in Price”, then creates the table | Pass |
+| TC-SMOKE-19 | Tolerant ERP import | Importing `erp.csv` shows “9 values needed a tolerant number read”, “Price uses comma decimals (1.234 reads as 1234)” and “1 value could not be read in Price”; the preview marks a tolerant cell in amber; the table is created | Pass |
 
 ## 4c4. Tolerant export numbers (`parseNumericValue`)
 
@@ -241,6 +242,8 @@ File: `src/table/core/numberParse.test.ts`.
 | TC-ERP-06 | Leading ISO code | `RWF 12` reads as 12 | Pass |
 | TC-ERP-07 | No guessing | `12 pcs`, `AB12`, `1234,567`, `1.23.45` and `n/a` are refused | Pass |
 | TC-ERP-08 | Plain digits | `150` reads strict | Pass |
+| TC-ERP-09 | Comma column style | `1.234` reads as 1234 and is tolerant; `12.5` is refused; dot style keeps `1.234` | Pass |
+| TC-ERP-10 | Style from samples | Comma-majority samples pick `comma`; dot samples keep `dot` | Pass |
 
 ## 4d. What-if scenarios (`scenario`)
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseNumericValue } from './numberParse';
+import { detectDecimalStyle, parseNumericValue } from './numberParse';
 
 describe('parseNumericValue — tolerant export numbers', () => {
   it('TC-ERP-01 reads the strict dot-decimal form without tolerance', () => {
@@ -66,5 +66,23 @@ describe('parseNumericValue — tolerant export numbers', () => {
 
   it('TC-ERP-08 keeps plain digits strict', () => {
     expect(parseNumericValue('150')).toEqual({ value: 150, tolerant: false });
+  });
+
+  it('TC-ERP-09 reads a bare dot as thousands in a comma column', () => {
+    expect(parseNumericValue('1.234', 'comma')).toEqual({
+      value: 1234,
+      tolerant: true,
+    });
+    expect(parseNumericValue('1.234', 'dot')).toEqual({
+      value: 1.234,
+      tolerant: false,
+    });
+    expect(parseNumericValue('12.5', 'comma')).toBeUndefined();
+  });
+
+  it('TC-ERP-10 picks the column style from the samples', () => {
+    expect(detectDecimalStyle(['1.234,56', '12,5', 'n/a'])).toBe('comma');
+    expect(detectDecimalStyle(['1,234.56', '12.5'])).toBe('dot');
+    expect(detectDecimalStyle(['1.234', '150'])).toBe('dot');
   });
 });

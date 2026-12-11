@@ -1,4 +1,5 @@
 import { parseCellValue } from '../core/clipboard';
+import type { DecimalStyle } from '../core/numberParse';
 import {
   tableFromMatrix,
   type ImportedTable,
@@ -76,7 +77,11 @@ function nextRowNumber(rows: TableRow[]): number {
   return max + 1;
 }
 
-function valueFor(config: ColumnConfig, raw: string): CellValue {
+function valueFor(
+  config: ColumnConfig,
+  raw: string,
+  style?: DecimalStyle,
+): CellValue {
   const text = raw.trim();
   if (text === '') return null;
   if (
@@ -84,7 +89,7 @@ function valueFor(config: ColumnConfig, raw: string): CellValue {
     config.dataType === 'currency' ||
     config.dataType === 'percent'
   ) {
-    const parsed = parseCellValue(config, text);
+    const parsed = parseCellValue(config, text, style);
     return parsed === undefined ? text : (parsed as CellValue);
   }
   return text;
@@ -186,7 +191,11 @@ export function refreshTable(
       for (const [indexText, columnId] of Object.entries(mapping)) {
         const config = byId.get(columnId);
         if (!config) continue;
-        values[config.key] = valueFor(config, cells[Number(indexText)] ?? '');
+        values[config.key] = valueFor(
+          config,
+          cells[Number(indexText)] ?? '',
+          incoming.decimalStyles?.[config.key],
+        );
       }
       const created: TableRow = { id: `${existing.id}-r${nextNumber}`, values };
       nextNumber += 1;
@@ -201,7 +210,11 @@ export function refreshTable(
     for (const [indexText, columnId] of Object.entries(mapping)) {
       const config = byId.get(columnId);
       if (!config) continue;
-      const next = valueFor(config, cells[Number(indexText)] ?? '');
+      const next = valueFor(
+        config,
+        cells[Number(indexText)] ?? '',
+        incoming.decimalStyles?.[config.key],
+      );
       const previous = row.values[config.key];
       if (Object.is(previous, next)) continue;
       row.values[config.key] = next;

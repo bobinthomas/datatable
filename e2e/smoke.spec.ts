@@ -66,13 +66,16 @@ test.describe('variant pricing table', () => {
     await expect(dialog.getByText(/data rows/)).toBeVisible();
 
     await expect(
-      dialog.getByText(
-        '9 values read with a comma decimal or mixed separators',
-      ),
+      dialog.getByText('9 values needed a tolerant number read'),
+    ).toBeVisible();
+    await expect(
+      dialog.getByText('Price uses comma decimals (1.234 reads as 1234)'),
     ).toBeVisible();
     await expect(
       dialog.getByText('1 value could not be read in Price'),
     ).toBeVisible();
+    // The preview marks the cells the tolerant read changed.
+    await expect(dialog.locator('td.bg-amber-100').first()).toBeVisible();
 
     await dialog.getByRole('button', { name: 'Create table' }).click();
     await expect(

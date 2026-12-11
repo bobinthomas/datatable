@@ -419,6 +419,13 @@ export function ImportDialog({
         : undefined;
   const previewColumns = created.table ? created.table.columns.slice(0, 8) : [];
   const previewRows = created.table ? created.table.rows.slice(0, 5) : [];
+  const tolerantCells = useMemo(
+    () =>
+      new Set(
+        (report?.tolerantCells ?? []).map((cell) => `${cell.row}:${cell.key}`),
+      ),
+    [report],
+  );
   const parseError = error || created.error || refresh?.error || '';
 
   return (
@@ -584,16 +591,30 @@ export function ImportDialog({
                       </tr>
                     </thead>
                     <tbody>
-                      {previewRows.map((row) => (
+                      {previewRows.map((row, rowIndex) => (
                         <tr key={row.id} className="odd:bg-white even:bg-slate-50/60">
-                          {previewColumns.map((column) => (
-                            <td
-                              key={column.id}
-                              className="max-w-[160px] truncate whitespace-nowrap border-b border-slate-100 px-2 py-1 text-slate-600"
-                            >
-                              {row.values[column.key] ?? '—'}
-                            </td>
-                          ))}
+                          {previewColumns.map((column) => {
+                            const tolerant = tolerantCells.has(
+                              `${rowIndex}:${column.key}`,
+                            );
+                            return (
+                              <td
+                                key={column.id}
+                                title={
+                                  tolerant
+                                    ? 'Read with the tolerant number pass'
+                                    : undefined
+                                }
+                                className={`max-w-[160px] truncate whitespace-nowrap border-b border-slate-100 px-2 py-1 ${
+                                  tolerant
+                                    ? 'bg-amber-100 font-medium text-amber-900'
+                                    : 'text-slate-600'
+                                }`}
+                              >
+                                {row.values[column.key] ?? '—'}
+                              </td>
+                            );
+                          })}
                         </tr>
                       ))}
                     </tbody>

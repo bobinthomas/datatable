@@ -370,10 +370,13 @@ view.
   headers are made unique.
 - **Tolerant number reads.** The parser takes `$1,234.00`, `(12.5)`,
   `1 234,56`, `1.234,56`, `12,5`, `1.234.567`, `12.5%`, a leading ISO code
-  (`RWF 12`) and a trailing minus. A value it could only read with a comma
-  decimal or mixed separators is counted; the summary says how many and in
-  which column. A unit suffix (`12 pcs`) or an ambiguous group (`1234,567`) is
-  refused, not guessed.
+  (`RWF 12`) and a trailing minus. A value it could only read with a tolerant
+  pass is counted; the summary says how many and in which column. A unit suffix
+  (`12 pcs`) or an ambiguous group (`1234,567`) is refused, not guessed.
+- **Decimal style per column.** The import reads the values to decide whether
+  the column uses dot or comma decimals. In a comma column a bare `1.234` is
+  1234, and the summary says so. The preview marks each cell that needed the
+  tolerant read in amber.
 - Preview of the inferred columns and first rows before creating a table.
 - **Data-quality report** (datatype mix, blank cells, non-numeric values, repeated
   keys, ambiguous keys) shown in the dialog and afterwards as a "data notes"

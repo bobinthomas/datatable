@@ -1,5 +1,9 @@
 import { parseDelimited } from '../core/clipboard';
-import { parseNumericValue } from '../core/numberParse';
+import {
+  detectDecimalStyle,
+  parseNumericValue,
+  type DecimalStyle,
+} from '../core/numberParse';
 import type {
   Align,
   ColumnConfig,
@@ -17,6 +21,10 @@ export interface ImportReport {
   /** Values read only by the tolerant pass (comma decimal, mixed separators). */
   toleratedValues?: number;
   toleratedColumns?: { label: string; count: number }[];
+  /** Columns whose decimal style was decided from their values. */
+  decimalColumns?: { label: string; style: DecimalStyle }[];
+  /** Preview cells (0-based row and column key) the tolerant read touched. */
+  tolerantCells?: { row: number; key: string }[];
   emptyCells: number;
   skippedRows: number;
 }
@@ -38,8 +46,12 @@ export function describeImportReport(report: ImportReport): string[] {
       : report.unparsedValues > 0
         ? [`${report.unparsedValues} values did not parse as numbers`]
         : []),
+    ...(report.decimalColumns ?? []).map(
+      (column) =>
+        `${column.label} uses comma decimals (1.234 reads as 1234)`,
+    ),
     report.toleratedValues && report.toleratedValues > 0
-      ? `${report.toleratedValues} value${report.toleratedValues === 1 ? '' : 's'} read with a comma decimal or mixed separators`
+      ? `${report.toleratedValues} value${report.toleratedValues === 1 ? '' : 's'} needed a tolerant number read`
       : '',
     report.skippedRows > 0 ? `${report.skippedRows} blank rows skipped` : '',
     report.emptyCells > 0 ? `${report.emptyCells} empty cells` : '',
@@ -62,6 +74,8 @@ export interface ImportedTable {
   rows: TableRow[];
   report?: ImportReport;
   importMapping?: ImportMapping;
+  /** Decimal style decided for each column, keyed by column key. */
+  decimalStyles?: Record<string, DecimalStyle>;
 }
 
 export interface HeaderRowResult {
@@ -116,8 +130,8 @@ const CURRENCY_MARK = /[$€£]/;
 const CURRENCY_CODE = /^[A-Z]{2,4}\s+/;
 
 /** Parses a currency/percent/plain number, tolerating separators. */
-function parseNumeric(raw: string): number | undefined {
-  return parseNumericValue(raw)?.value;
+function parseNumeric(raw: string, style: DecimalStyle): number | undefined {
+  return parseNumericValue(raw, style)?.value;
 }
 
 interface NumericStats {
@@ -128,11 +142,14 @@ interface NumericStats {
   tolerated: number;
 }
 
-function numericStats(samples: string[]): NumericStats {
+function numericStats(
+  samples: string[],
+  style: DecimalStyle,
+): NumericStats {
   const parsed = samples
     .map((value) => value.trim())
     .filter(Boolean)
-    .map((value) => ({ value, parsed: parseNumericValue(value) }));
+    .map((value) => ({ value, parsed: parseNumericValue(value, style) }));
   return {
     sampled: parsed.length,
     numeric: parsed.filter((entry) => entry.parsed !== undefined).length,
@@ -202,12 +219,17 @@ export function tableFromMatrix(
   }
 
   const usedKeys = new Set<string>();
-  const stats = labels.map((_label, index) => {
-    const samples = body
-      .slice(0, 200)
-      .map((cells) => cells[index] ?? '');
-    return numericStats(samples);
-  });
+  const samples = labels.map((_label, index) =>
+    body.slice(0, 200).map((cells) => cells[index] ?? ''),
+  );
+  // Decide the decimal style per column before typing it, so a German file's
+  // bare `1.234` is a thousands group and not 1.234.
+  const styles = samples.map((columnSamples) =>
+    detectDecimalStyle(columnSamples),
+  );
+  const stats = labels.map((_label, index) =>
+    numericStats(samples[index], styles[index]),
+  );
 
   const columns = labels.map((label, index) => {
     const key = uniqueKey(slugKey(label), usedKeys);
@@ -216,6 +238,7 @@ export function tableFromMatrix(
 
   const tableName = name.replace(/\.(csv|tsv|txt|xlsx|xls)$/i, '').trim();
   const tableId = idSeed ?? `t${Date.now().toString(36)}`;
+  const tolerantCells: { row: number; key: string }[] = [];
   const rows: TableRow[] = body.map((cells, rowIndex) => {
     const values: TableRow['values'] = {};
     columns.forEach((column, index) => {
@@ -229,7 +252,12 @@ export function tableFromMatrix(
         column.dataType === 'currency' ||
         column.dataType === 'percent'
       ) {
-        values[column.key] = parseNumeric(raw) ?? raw;
+        const parsed = parseNumericValue(raw, styles[index]);
+        values[column.key] = parsed?.value ?? raw;
+        // Only the preview rows need the marker, so the report stays small.
+        if (parsed?.tolerant && rowIndex < 5) {
+          tolerantCells.push({ row: rowIndex, key: column.key });
+        }
         return;
       }
       values[column.key] = raw;
@@ -257,7 +285,7 @@ export function tableFromMatrix(
       label: column.label,
       count: body.filter((cells) => {
         const raw = (cells[index] ?? '').trim();
-        return raw !== '' && parseNumeric(raw) === undefined;
+        return raw !== '' && parseNumeric(raw, styles[index]) === undefined;
       }).length,
     }))
     .filter((entry) => entry.count > 0);
@@ -266,7 +294,10 @@ export function tableFromMatrix(
       label: column.label,
       count: body.filter((cells) => {
         const raw = (cells[index] ?? '').trim();
-        return raw !== '' && parseNumericValue(raw)?.tolerant === true;
+        return (
+          raw !== '' &&
+          parseNumericValue(raw, styles[index])?.tolerant === true
+        );
       }).length,
     }))
     .filter((entry) => entry.count > 0);
@@ -293,6 +324,10 @@ export function tableFromMatrix(
       0,
     ),
     toleratedColumns,
+    decimalColumns: numericColumns
+      .filter(({ index }) => styles[index] === 'comma')
+      .map(({ column }) => ({ label: column.label, style: 'comma' as const })),
+    tolerantCells,
     emptyCells: body.reduce(
       (total, cells) =>
         total +
@@ -309,6 +344,9 @@ export function tableFromMatrix(
     columns,
     rows,
     report,
+    decimalStyles: Object.fromEntries(
+      columns.map((column, index) => [column.key, styles[index]]),
+    ),
   };
 }
 

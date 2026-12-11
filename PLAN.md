@@ -834,8 +834,15 @@ Four recommendations from the same review (#27's server half, #30's real-device 
       (`12 pcs`), a malformed group (`1234,567`, `1.23.45`) or text, so nothing is invented.
     - `tableFromCsv` uses the shared parser for type inference and cell values, and its report
       gained `unparsedColumns` (per-column unreadable count), `toleratedValues` and
-      `toleratedColumns`. `describeImportReport` says “N values read with a comma decimal or
-      mixed separators” and “N values could not be read in <column>” in the dialog summary.
+      `toleratedColumns`. `describeImportReport` says “N values needed a tolerant number read”
+      and “N values could not be read in <column>” in the dialog summary.
+    - **Decimal style per column:** `detectDecimalStyle` counts which separator the values end
+      with. A comma-majority column is read as comma decimals, so a bare `1.234` is 1234 and
+      not 1.234; the summary says “<column> uses comma decimals (1.234 reads as 1234)”. The
+      choice is saved as `decimalStyles` and used by refresh too.
+    - The preview marks every cell the tolerant read touched with an amber background and a
+      tooltip (“Read with the tolerant number pass”); `report.tolerantCells` carries the first
+      five rows' coordinates.
     - `parseCellValue` uses the same parser, so paste, inline edit and the refresh path agree
       with the import. Blank rows are still skipped; repeated file keys stay reported by the
       refresh summary.
