@@ -66,6 +66,11 @@ profile, so a run never touches this browser's saved tables or layouts, and the
 suite starts its own dev server on port 4173. The first run needs
 `npx playwright install chromium`.
 
+`.github/workflows/ci.yml` runs on every push: install, typecheck, unit tests,
+production build and the browser suite. The four screenshot comparisons are
+skipped there, because their baselines are pinned to this machine's fonts; run
+those locally.
+
 ### Performance measurement
 
 Development builds expose `window.__tablePerf`, a React Profiler probe wrapped
@@ -490,6 +495,9 @@ view.
 - **Focus returns to the grid** when an editor closes in place (Escape), or when
   a commit asks to move to a cell that is not mounted, instead of dropping focus
   onto `<body>`; commit-and-move keeps focus in the next editor.
+- **Error fallback** — an unexpected render error stops at an error boundary
+  instead of a blank page: a short message, a **Reload the page** button and
+  the technical details behind a disclosure. Saved tables stay in the browser.
 - Versioned, validated `localStorage` payloads — malformed or older layouts and
   views fall back or migrate instead of breaking the page.
 - Storage failures (private mode, quota) degrade to session-only behaviour with a

@@ -1,0 +1,42 @@
+name: CI
+
+# Runs on every push to any branch, so a broken build cannot reach main.
+on:
+  push:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      - name: Unit tests
+        run: npx vitest run
+
+      - name: Production build
+        run: npm run build
+
+      - name: Install browser
+        run: npx playwright install --with-deps chromium
+
+      # The screenshot comparisons in e2e/visual.spec.ts are pinned to the
+      # machine that made the baselines (Windows fonts), so they are left out
+      # here; run them locally with `npx playwright test e2e/visual.spec.ts`.
+      - name: Browser suite
+        run: npx playwright test --grep-invert "visual regression"
