@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { tableFromCsv } from './tableFromCsv';
+import { describeImportReport, tableFromCsv } from './tableFromCsv';
 
 const lines = (...rows: string[]) => rows.join('\n');
 
@@ -187,5 +187,47 @@ describe('tableFromCsv — column defaults', () => {
       ship_date: '2026-01-04',
       notes: 'Ships',
     });
+  });
+});
+
+describe('tableFromCsv — tolerant ERP export', () => {
+  it('TC-IMP-20 reads comma decimals and reports the values it guessed', () => {
+    const table = tableFromCsv(
+      lines(
+        'Item,Price',
+        'A,"1.234,56"',
+        'B,"2 000,00"',
+        'C,"12,5"',
+        'D,"(12,5)"',
+        'E,"1 234,00"',
+        'F,"2 345,00"',
+        'G,"3 456,00"',
+        'H,"4 567,00"',
+        'I,"5 678,00"',
+        'J,n/a',
+      ),
+      'erp.csv',
+    );
+
+    expect(table.columns[1].dataType).toBe('number');
+    expect(table.rows[0].values.price).toBe(1234.56);
+    expect(table.rows[2].values.price).toBe(12.5);
+    expect(table.rows[3].values.price).toBe(-12.5);
+    expect(table.report?.toleratedValues).toBe(9);
+    expect(table.report?.toleratedColumns).toEqual([
+      { label: 'Price', count: 9 },
+    ]);
+    expect(table.report?.unparsedColumns).toEqual([
+      { label: 'Price', count: 1 },
+    ]);
+  });
+
+  it('TC-IMP-21 names the column of a value it could not read', () => {
+    const table = tableFromCsv(
+      lines('Qty', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'n/a'),
+      'x.csv',
+    );
+    const notes = describeImportReport(table.report!);
+    expect(notes).toContain('1 value could not be read in Qty');
   });
 });

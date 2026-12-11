@@ -56,8 +56,13 @@ describe('parseCellValue', () => {
     expect(parseCellValue(column('currency'), ' $ 1,234.50 ')).toBe(1234.5);
     // Display text now carries the table's own currency label.
     expect(parseCellValue(column('currency'), 'RF 1,234.50')).toBe(1234.5);
-    expect(parseCellValue(column('currency'), '€ 12,00')).toBe(1200);
+    // A comma followed by two digits is a decimal, not a thousands mark.
+    expect(parseCellValue(column('currency'), '€ 12,00')).toBe(12);
+    expect(parseCellValue(column('currency'), '1.234,56')).toBe(1234.56);
+    expect(parseCellValue(column('currency'), '12,5')).toBe(12.5);
     expect(parseCellValue(column('currency'), '12.00')).toBe(12);
+    // A unit suffix is not silently dropped.
+    expect(parseCellValue(column('number'), '12 pcs')).toBeUndefined();
   });
 
   it('TC-PARSE-08 parses percentages to their numeric part', () => {

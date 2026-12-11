@@ -1,4 +1,5 @@
 import { parseDelimited } from '../core/clipboard';
+import { parseNumericValue } from '../core/numberParse';
 import type {
   Align,
   ColumnConfig,
@@ -11,6 +12,11 @@ export interface ImportReport {
   duplicateHeaders: string[];
   mixedTypeColumns: string[];
   unparsedValues: number;
+  /** Per column, how many non-empty cells could not be read as numbers. */
+  unparsedColumns?: { label: string; count: number }[];
+  /** Values read only by the tolerant pass (comma decimal, mixed separators). */
+  toleratedValues?: number;
+  toleratedColumns?: { label: string; count: number }[];
   emptyCells: number;
   skippedRows: number;
 }
@@ -24,8 +30,16 @@ export function describeImportReport(report: ImportReport): string[] {
     report.mixedTypeColumns.length > 0
       ? `Mixed values kept as text: ${report.mixedTypeColumns.join(', ')}`
       : '',
-    report.unparsedValues > 0
-      ? `${report.unparsedValues} values did not parse as numbers`
+    ...(report.unparsedColumns && report.unparsedColumns.length > 0
+      ? report.unparsedColumns.map(
+          (column) =>
+            `${column.count} value${column.count === 1 ? '' : 's'} could not be read in ${column.label}`,
+        )
+      : report.unparsedValues > 0
+        ? [`${report.unparsedValues} values did not parse as numbers`]
+        : []),
+    report.toleratedValues && report.toleratedValues > 0
+      ? `${report.toleratedValues} value${report.toleratedValues === 1 ? '' : 's'} read with a comma decimal or mixed separators`
       : '',
     report.skippedRows > 0 ? `${report.skippedRows} blank rows skipped` : '',
     report.emptyCells > 0 ? `${report.emptyCells} empty cells` : '',
@@ -97,27 +111,13 @@ function headerLabels(headers: string[]): HeaderRowResult {
   return { labels, duplicates: [...duplicates] };
 }
 
-const PERCENT_VALUE = /^-?[\d,]+(\.\d+)?\s*%$/;
+const PERCENT_VALUE = /%\s*$/;
 const CURRENCY_MARK = /[$€£]/;
-const PLAIN_NUMBER = /^-?[\d,]+(\.\d+)?$/;
+const CURRENCY_CODE = /^[A-Z]{2,4}\s+/;
 
 /** Parses a currency/percent/plain number, tolerating separators. */
 function parseNumeric(raw: string): number | undefined {
-  const negative = raw.trim().startsWith('(') && raw.trim().endsWith(')');
-  const cleaned = raw.replace(/[$\s,%€£()]/g, '');
-  if (cleaned === '') return undefined;
-  const numeric = Number(cleaned);
-  if (!Number.isFinite(numeric)) return undefined;
-  return negative ? -numeric : numeric;
-}
-
-function looksNumeric(value: string): boolean {
-  return (
-    PLAIN_NUMBER.test(value) ||
-    PERCENT_VALUE.test(value) ||
-    (CURRENCY_MARK.test(value) &&
-      Number.isFinite(parseNumeric(value) ?? NaN))
-  );
+  return parseNumericValue(raw)?.value;
 }
 
 interface NumericStats {
@@ -125,15 +125,23 @@ interface NumericStats {
   numeric: number;
   percent: number;
   currency: number;
+  tolerated: number;
 }
 
 function numericStats(samples: string[]): NumericStats {
-  const values = samples.map((value) => value.trim()).filter(Boolean);
+  const parsed = samples
+    .map((value) => value.trim())
+    .filter(Boolean)
+    .map((value) => ({ value, parsed: parseNumericValue(value) }));
   return {
-    sampled: values.length,
-    numeric: values.filter(looksNumeric).length,
-    percent: values.filter((value) => PERCENT_VALUE.test(value)).length,
-    currency: values.filter((value) => CURRENCY_MARK.test(value)).length,
+    sampled: parsed.length,
+    numeric: parsed.filter((entry) => entry.parsed !== undefined).length,
+    percent: parsed.filter((entry) => PERCENT_VALUE.test(entry.value)).length,
+    currency: parsed.filter(
+      (entry) =>
+        CURRENCY_MARK.test(entry.value) || CURRENCY_CODE.test(entry.value),
+    ).length,
+    tolerated: parsed.filter((entry) => entry.parsed?.tolerant).length,
   };
 }
 
@@ -236,6 +244,33 @@ export function tableFromMatrix(
     if (primary.has(column.id)) column.mobilePrimary = true;
   }
 
+  const numericColumns = columns
+    .map((column, index) => ({ column, index }))
+    .filter(
+      ({ column }) =>
+        column.dataType === 'number' ||
+        column.dataType === 'currency' ||
+        column.dataType === 'percent',
+    );
+  const unparsedColumns = numericColumns
+    .map(({ column, index }) => ({
+      label: column.label,
+      count: body.filter((cells) => {
+        const raw = (cells[index] ?? '').trim();
+        return raw !== '' && parseNumeric(raw) === undefined;
+      }).length,
+    }))
+    .filter((entry) => entry.count > 0);
+  const toleratedColumns = numericColumns
+    .map(({ column, index }) => ({
+      label: column.label,
+      count: body.filter((cells) => {
+        const raw = (cells[index] ?? '').trim();
+        return raw !== '' && parseNumericValue(raw)?.tolerant === true;
+      }).length,
+    }))
+    .filter((entry) => entry.count > 0);
+
   const report: ImportReport = {
     duplicateHeaders: duplicates,
     mixedTypeColumns: columns
@@ -248,22 +283,16 @@ export function tableFromMatrix(
         );
       })
       .map((column) => column.label),
-    unparsedValues: columns.reduce((total, column, index) => {
-      if (
-        column.dataType !== 'number' &&
-        column.dataType !== 'currency' &&
-        column.dataType !== 'percent'
-      ) {
-        return total;
-      }
-      return (
-        total +
-        body.filter((cells) => {
-          const raw = (cells[index] ?? '').trim();
-          return raw !== '' && parseNumeric(raw) === undefined;
-        }).length
-      );
-    }, 0),
+    unparsedValues: unparsedColumns.reduce(
+      (total, entry) => total + entry.count,
+      0,
+    ),
+    unparsedColumns,
+    toleratedValues: toleratedColumns.reduce(
+      (total, entry) => total + entry.count,
+      0,
+    ),
+    toleratedColumns,
     emptyCells: body.reduce(
       (total, cells) =>
         total +

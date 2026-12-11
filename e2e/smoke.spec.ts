@@ -11,6 +11,7 @@ import path from 'node:path';
 
 const SMOKE = path.resolve('e2e/fixtures/smoke.csv');
 const UPDATED = path.resolve('e2e/fixtures/smoke-updated.csv');
+const ERP = path.resolve('e2e/fixtures/erp.csv');
 
 /** A grid cell by its exact rendered text; every fixture value is unique. */
 function cell(page: Page, text: string) {
@@ -54,6 +55,29 @@ test.describe('variant pricing table', () => {
     for (const text of ['SKU-1', 'Alpha', '101', 'Echo', '999']) {
       await expect(cell(page, text)).toBeVisible();
     }
+  });
+
+  test('reads comma-decimal ERP numbers and reports the guesses', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    const dialog = await openImport(page);
+    await dialog.locator('input[type="file"]').setInputFiles(ERP);
+    await expect(dialog.getByText(/data rows/)).toBeVisible();
+
+    await expect(
+      dialog.getByText(
+        '9 values read with a comma decimal or mixed separators',
+      ),
+    ).toBeVisible();
+    await expect(
+      dialog.getByText('1 value could not be read in Price'),
+    ).toBeVisible();
+
+    await dialog.getByRole('button', { name: 'Create table' }).click();
+    await expect(
+      page.getByRole('heading', { name: 'erp', exact: true }),
+    ).toBeVisible();
   });
 
   test('edits a cell and undoes the edit', async ({ page }) => {

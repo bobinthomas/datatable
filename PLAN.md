@@ -826,14 +826,24 @@ Four recommendations from the same review (#27's server half, #30's real-device 
       steps first. Also open: redo is restored too (it was empty after a reload before); and
       pagination and selection are not replayed, only the rows and column layout.
     Covered by TC-EDT-14…17 (unchanged) and TC-SMOKE-18.
-42. **Tolerant import for real ERP exports.** Real files carry `$1,234.00`, `(12.5)`,
-    `1 234,56`, `12.5%`, padded whitespace, duplicate keys and blank rows. Approach: a strict
-    parser first, then a tolerant pass with currency/percent stripping, a comma-decimal
-    fallback and duplicate-key detection, reporting "3 values could not be read" per column in
-    the import summary. Why: a first import that quietly zeroes a column destroys trust in
-    every number after it, and the failure is invisible until a decision is already wrong.
-    Trade-off: tolerance can mask a real format change, so it must report counts and never
-    repair silently.
+42. **Tolerant import for real ERP exports.** ✅ Done: strict read first, then a counted
+    tolerant pass.
+    - `src/table/core/numberParse.ts` reads `$1,234.00`, `(12.5)`, `1 234,56`, `1.234,56`,
+      `12,5`, `1.234.567`, `12.5%`, a leading ISO code (`RWF 12`) and a trailing minus. It
+      flags each value as strict or tolerant and returns `undefined` for a unit suffix
+      (`12 pcs`), a malformed group (`1234,567`, `1.23.45`) or text, so nothing is invented.
+    - `tableFromCsv` uses the shared parser for type inference and cell values, and its report
+      gained `unparsedColumns` (per-column unreadable count), `toleratedValues` and
+      `toleratedColumns`. `describeImportReport` says “N values read with a comma decimal or
+      mixed separators” and “N values could not be read in <column>” in the dialog summary.
+    - `parseCellValue` uses the same parser, so paste, inline edit and the refresh path agree
+      with the import. Blank rows are still skipped; repeated file keys stay reported by the
+      refresh summary.
+    - Why: a first import that quietly zeroes a column destroys trust in every number after
+      it. Trade-off: tolerance can mask a real format change, so every tolerant read is
+      counted and named; a comma with three digits after it stays a thousands mark, and an
+      ambiguous `1234,567` is refused, not guessed.
+    Covered by TC-ERP-01…08, TC-IMP-20/21 and TC-SMOKE-19.
 43. **Row templates shared across tables.** Templates are per table, capped at 20 and matched by
     column key, so the same standard variant is retyped into every new table. Approach: a
     library-level template store with the existing key matching and an explicit "This table /

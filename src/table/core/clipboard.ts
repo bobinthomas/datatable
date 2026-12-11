@@ -1,4 +1,5 @@
 import type { ColumnConfig } from '../types';
+import { parseNumericValue } from './numberParse';
 
 /**
  * Parses TSV/CSV clipboard or file text into rows. Tabs win when present,
@@ -64,10 +65,9 @@ export function parseCellValue(
     config.dataType === 'currency' ||
     config.dataType === 'percent'
   ) {
-    // Currency labels carry letters (`RF 1,234.50`, `RWF 12`), so strip letters
-    // and currency symbols as well as spaces, thousands separators and `%`.
-    const numeric = Number(text.replace(/[\p{L}\p{Sc}\s,%$]/gu, ''));
-    return Number.isFinite(numeric) ? numeric : undefined;
+    // Currency labels (`RF 1,234.50`, `RWF 12`) and comma decimals
+    // (`1.234,56`) come from real exports; the shared parser handles both.
+    return parseNumericValue(text)?.value;
   }
 
   return text;

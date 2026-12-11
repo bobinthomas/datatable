@@ -74,6 +74,8 @@ File: `src/table/import/tableFromCsv.test.ts`
 | TC-IMP-17 | Sortable columns and widths | All sortable; widths clamped to 90–220 px; hideable | Pass |
 | TC-IMP-18 | Row identity | Unique ids with a per-import prefix; imported rows are flat | Pass |
 | TC-IMP-19 | Generic data placement | All display data sits in `row.values`, keyed by column key | Pass |
+| TC-IMP-20 | Comma-decimal ERP file | 9 values read by the tolerant pass and reported; 1 unreadable value reported for `Price` | Pass |
+| TC-IMP-21 | Per-column unreadable count | Summary says “1 value could not be read in Qty” | Pass |
 
 ## 2. Delimited parsing and cell coercion (`parseDelimited`, `parseCellValue`)
 
@@ -223,6 +225,22 @@ Browser check (Playwright, Chromium):
 | --- | --- | --- | --- |
 | TC-SMOKE-18 | Structural undo survives reload | Adding a row, reloading the page, then pressing Ctrl+Z removes the added row and the count returns to 5 | Pass |
 | TC-SMOKE-17 | Paste by header row | Pasting `sku\tprice` followed by `SKU-1\t999` reports “using the header row” and writes 999 into the price cell | Pass |
+| TC-SMOKE-19 | Tolerant ERP import | Importing `erp.csv` shows “9 values read with a comma decimal or mixed separators” and “1 value could not be read in Price”, then creates the table | Pass |
+
+## 4c4. Tolerant export numbers (`parseNumericValue`)
+
+File: `src/table/core/numberParse.test.ts`.
+
+| ID | Case | Expected | Result |
+| --- | --- | --- | --- |
+| TC-ERP-01 | Strict forms | `$1,234.50` and `12.5%` read without the tolerant flag | Pass |
+| TC-ERP-02 | Parentheses | `(12.5)` is negative; `(1.234,56)` is negative and tolerant | Pass |
+| TC-ERP-03 | Comma decimal | `1.234,56` and `12,5` read as decimals, flagged tolerant | Pass |
+| TC-ERP-04 | Space and apostrophe groups | `1 234,56` and `1'234.50` read correctly | Pass |
+| TC-ERP-05 | Dot groups and trailing minus | `1.234.567` and `123-` read correctly | Pass |
+| TC-ERP-06 | Leading ISO code | `RWF 12` reads as 12 | Pass |
+| TC-ERP-07 | No guessing | `12 pcs`, `AB12`, `1234,567`, `1.23.45` and `n/a` are refused | Pass |
+| TC-ERP-08 | Plain digits | `150` reads strict | Pass |
 
 ## 4d. What-if scenarios (`scenario`)
 
