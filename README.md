@@ -19,8 +19,8 @@ React 19, TypeScript, Vite, TanStack Table v8, TanStack Virtual, Tailwind CSS 4.
 npm install
 npm run dev        # Vite dev server, http://localhost:5173
 npm run typecheck  # tsc --noEmit
-npm test           # Vitest unit suite (268 cases)
-npm run test:e2e   # Playwright smoke suite, 12 cases (starts its own dev server on :4173)
+npm test           # Vitest unit suite (350 cases)
+npm run test:e2e   # Playwright browser suite (29 cases, includes the axe gate)
 npm run build      # typecheck + production build
 ```
 
@@ -45,17 +45,21 @@ history and its undo batches, the audit log and its archive, CSV and XLSX
 parsing, refresh conflicts, adjustments, integrity checks, revert plans,
 selection and fill maths, row insertion/templates/transfers, validation, the
 protected/required rules, the persisted per-table undo stack, and the identity,
-hash-chain and sync-outbox seams, and the row-source engine: 268 cases in 27
+hash-chain and sync-outbox seams, and the row-source engine: 350 cases in 39
 files.
 
-The browser smoke suite (`e2e/smoke.spec.ts`, configured in `playwright.config.ts`)
-drives Chromium through twelve tests: import, edit → undo, paste, the fill handle,
-refresh, the adjustments bar, copy-out with a real `Ctrl+C` read back from the
-clipboard, a per-cell refresh conflict review, protected/required fields, insert
-above plus a saved template row, and copying a row into another saved table.
-Every test gets a fresh browser profile, so a run never touches this browser's
-saved tables or layouts, and the suite starts its own dev server on port 4173.
-The first run needs `npx playwright install chromium`.
+The browser suite (`e2e/smoke.spec.ts`, `e2e/phone.spec.ts` and
+`e2e/a11y.spec.ts`, configured in `playwright.config.ts`) drives Chromium through
+29 tests: import, edit → undo, paste, the fill handle, refresh, the adjustments
+bar, copy-out with a real `Ctrl+C` read back from the clipboard, a per-cell
+refresh conflict review, protected/required fields, insert above plus a saved
+template row, copying a row into another saved table, the command palette, the
+phone card view and its action sheet. `@axe-core/playwright` checks the desktop
+table, the command palette, the phone card view and the action sheet, and fails
+on serious or critical WCAG A/AA violations. Every test gets a fresh browser
+profile, so a run never touches this browser's saved tables or layouts, and the
+suite starts its own dev server on port 4173. The first run needs
+`npx playwright install chromium`.
 
 ### Performance measurement
 

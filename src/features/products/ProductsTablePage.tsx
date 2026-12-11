@@ -388,13 +388,13 @@ export default function ProductsTablePage() {
             type="button"
             onClick={() => setListOpen((open) => !open)}
             aria-expanded={listOpen}
-            aria-label="Saved tables"
             className={`flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition ${
               listOpen
                 ? 'border-slate-900 bg-slate-900 text-white'
                 : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900'
             }`}
           >
+            <span className="sr-only">Saved tables </span>
             Tables
             <span className="rounded bg-slate-100 px-1 text-[9.5px] font-semibold text-slate-600">
               {saved.length}

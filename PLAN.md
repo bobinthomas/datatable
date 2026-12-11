@@ -886,12 +886,23 @@ Four recommendations from the same review (#27's server half, #30's real-device 
       controls, and their commands are not in the palette yet. Also open: the palette covers
       actions, not navigation, and it lists disabled commands so the user can see why.
       Covered by TC-CMD-01…05 and TC-SMOKE-21.
-45. **An automated accessibility gate.** Nothing in the project runs `axe`; #32 is blocked by
-    hardware. Approach: `@axe-core/playwright` over the main desktop flow and the phone card
-    view, failing on serious/critical violations, alongside the live-region assertions that
-    already exist. Why: the automated half of #8 catches the regressions a manual pass would,
-    for the cost of one dev dependency. Trade-off: axe finds only a fraction of real issues and
-    does not replace #32; baseline the pre-existing violations before turning it into a gate.
+45. **An automated accessibility gate.** ✅ Done: axe runs in the browser suite and fails on
+    serious or critical findings.
+    - `@axe-core/playwright` is a dev dependency. `e2e/a11y.spec.ts` checks the imported desktop
+      table and the open command palette; `e2e/phone.spec.ts` checks the card view and the open
+      action sheet. All four use the WCAG A/AA tags and report the rule id, help text and first
+      node on failure.
+    - Baseline: the first run found serious issues, and the gate was not turned on until they
+      were fixed — no rule is disabled and no node is excluded. Fixes: the grid became a
+      `treegrid` so `aria-level`/`aria-expanded` on group rows are valid; three toolbar buttons
+      (Saved tables, Saved views, Row templates) use visually hidden text instead of an
+      `aria-label` that hid part of the visible label; the phone card’s field strip is
+      keyboard-focusable; the card edit buttons use hidden "Edit …" text; and low-contrast
+      secondary text on cards and cells moved from slate-400/500 to slate-600/700.
+    - Why: the automated half of the manual pass catches a regression without a device. Trade-off:
+      axe finds only part of the real problems and does not replace the manual audit (#32); it
+      also fixes only rules it can test, so a passing run is a floor, not proof.
+      Covered by TC-A11Y-01…04.
 46. **Visual regression for the new layouts.** #29 and #30 changed print, phone sheets and every
     dialog's presentation, and no check notices a CSS regression in them. Approach:
     `toHaveScreenshot` on a small set of stable surfaces (desktop grid, filter bar, phone card

@@ -61,9 +61,9 @@ export function RowTemplateMenu({
         type="button"
         className={open ? TOOL_BUTTON_ACTIVE : TOOL_BUTTON}
         aria-expanded={open}
-        aria-label="Row templates"
         onClick={() => setOpen((value) => !value)}
       >
+        <span className="sr-only">Row templates </span>
         Templates
         <span
           className={`ml-1 rounded px-1 text-[9px] font-semibold ${

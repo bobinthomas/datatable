@@ -43,9 +43,9 @@ export function ViewPicker({
         type="button"
         className={open ? TOOL_BUTTON_ACTIVE : TOOL_BUTTON}
         aria-expanded={open}
-        aria-label="Saved views"
         onClick={() => setOpen((value) => !value)}
       >
+        <span className="sr-only">Saved views </span>
         Views
         <span
           className={`ml-1 rounded px-1 text-[9px] font-semibold ${

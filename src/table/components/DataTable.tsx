@@ -3391,7 +3391,9 @@ export function DataTable({
       ) : (
       <div
         ref={scrollRef}
-        role="grid"
+        // Group rows carry aria-level/aria-expanded, which the ARIA spec allows
+        // on rows only inside a treegrid.
+        role="treegrid"
         tabIndex={0}
         aria-rowcount={rows.length + 3}
         aria-colcount={visibleCount}

@@ -153,7 +153,7 @@ export function CommandPalette({ commands, onClose }: CommandPaletteProps) {
           </ul>
         )}
 
-        <p className="border-t border-slate-100 px-3 py-1.5 text-[9.5px] text-slate-400">
+        <p className="border-t border-slate-100 px-3 py-1.5 text-[9.5px] text-slate-500">
           Enter runs the highlighted command · Esc closes.
         </p>
       </div>

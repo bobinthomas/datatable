@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
 import path from 'node:path';
 
 /**
@@ -26,7 +27,37 @@ async function openSheet(page: Page) {
   ).toBeVisible();
 }
 
+async function expectNoSeriousViolations(page: Page, where: string) {
+  const results = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze();
+  const violations = results.violations.filter(
+    (violation) =>
+      violation.impact === 'serious' || violation.impact === 'critical',
+  );
+  const summary = violations
+    .map(
+      (violation) =>
+        `${violation.id} (${violation.impact}): ${violation.help}\n  ${
+          violation.nodes[0]?.target.join(' ') ?? 'no node'
+        }`,
+    )
+    .join('\n');
+  expect(violations, `${where}\n${summary}`).toEqual([]);
+}
+
 test.describe('phone layout', () => {
+  test('the card view and action sheet have no serious violations', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await expect(page.getByRole('button', { name: 'Actions' })).toBeVisible();
+    await expectNoSeriousViolations(page, 'phone card view');
+
+    await openSheet(page);
+    await expectNoSeriousViolations(page, 'phone action sheet');
+  });
+
   test('the toolbar is a bottom sheet with 44 px targets', async ({ page }) => {
     const { width, height } = await size(page);
     await page.goto('/');

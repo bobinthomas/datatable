@@ -195,7 +195,7 @@ function MobileCard({
       >
         <dt
           title={label}
-          className="truncate text-[9px] font-medium uppercase tracking-[0.06em] text-slate-400"
+          className="truncate text-[9px] font-medium uppercase tracking-[0.06em] text-slate-600"
         >
           {label}
           {config.required ? (
@@ -216,9 +216,9 @@ function MobileCard({
             <button
               type="button"
               onClick={() => setEditingId(config.id)}
-              aria-label={`Edit ${label}`}
               className="flex min-h-11 w-full items-center text-left"
             >
+              <span className="sr-only">Edit {label} </span>
               {content}
             </button>
           ) : lockedProtected ? (
@@ -302,7 +302,7 @@ function MobileCard({
             'shrink-0 rounded px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide',
             isViewGroup
               ? 'bg-amber-100 text-amber-800'
-              : 'bg-slate-100 text-slate-500',
+              : 'bg-slate-100 text-slate-700',
           )}
         >
           {roleLabel}
@@ -407,16 +407,21 @@ export function MobileCardList({
           aria-label={summaryLabel}
           className="shrink-0 border-t border-slate-300 bg-[#f1f4f8] px-2 py-1.5"
         >
-          <h2 className="text-[9.5px] font-semibold uppercase tracking-[0.06em] text-slate-500">
+          <h2 className="text-[9.5px] font-semibold uppercase tracking-[0.06em] text-slate-600">
             {summaryLabel}
           </h2>
-          <dl className="dt-scroll mt-1 flex gap-x-3 overflow-x-auto pb-0.5">
+          <dl
+            // The strip scrolls sideways, so it must be reachable by keyboard.
+            tabIndex={0}
+            aria-label="More fields"
+            className="dt-scroll mt-1 flex gap-x-3 overflow-x-auto pb-0.5"
+          >
             {aggregates.map(({ config, value }) => (
               <div
                 key={config.id}
                 className="flex shrink-0 items-baseline gap-1 text-[10px]"
               >
-                <dt className="text-slate-500">
+                <dt className="text-slate-600">
                   {config.aggregate ? AGGREGATE_PREFIX[config.aggregate] : ''}{' '}
                   {uniqueLabel(
                     config.label,

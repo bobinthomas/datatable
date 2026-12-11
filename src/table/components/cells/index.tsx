@@ -83,7 +83,7 @@ const StyleCell: CellRenderer = ({ row, value }) => {
           {styleName ?? '—'}
         </span>
         {row.styleNote ? (
-          <span className="truncate text-[10px] text-slate-400">
+          <span className="truncate text-[10px] text-slate-600">
             {row.styleNote}
           </span>
         ) : null}
@@ -99,7 +99,7 @@ const SizeCell: CellRenderer = ({ row, value }) => (
       {(typeof value === 'string' ? value : undefined) ?? '—'}
     </span>
     {row.sizeDims ? (
-      <span className="truncate text-[10px] text-slate-400">
+      <span className="truncate text-[10px] text-slate-600">
         {row.sizeDims}
       </span>
     ) : null}
@@ -117,7 +117,7 @@ const ColourCell: CellRenderer = ({ row }) => (
       <span className="truncate text-[11px] text-slate-700">
         {row.colour?.name ?? '—'}
       </span>
-      <span className="truncate text-[10px] text-slate-400">
+      <span className="truncate text-[10px] text-slate-600">
         {row.colourCount ?? 1} retails
       </span>
     </span>
@@ -231,7 +231,7 @@ const CompetitorsCell: CellRenderer = ({ config, row }) => {
           <span className="truncate font-mono text-[10.5px] font-medium text-sky-800">
             {competitor.asin}
           </span>
-          <span className="shrink-0 text-[10px] text-slate-400">
+          <span className="shrink-0 text-[10px] text-slate-600">
             {moneyText(competitor.price, 2, config.format)}
           </span>
         </span>
@@ -246,7 +246,7 @@ const CompetitorTotalCell: CellRenderer = ({ config, row }) => (
       {moneyText(row.competitorTotalCost, 2, config.format)}
     </span>
     {row.competitorTotalCostAlt != null ? (
-      <span className="truncate text-[10px] tabular-nums text-slate-400">
+      <span className="truncate text-[10px] tabular-nums text-slate-600">
         alt {moneyText(row.competitorTotalCostAlt, 2, config.format)}
       </span>
     ) : null}
@@ -295,7 +295,7 @@ const VendorTotalCell: CellRenderer = ({ config, row }) => (
       {moneyText(row.vendorTotalCost, 2, config.format)}
     </span>
     {row.vendorTotalCostAlt != null ? (
-      <span className="truncate text-[10px] tabular-nums text-slate-400">
+      <span className="truncate text-[10px] tabular-nums text-slate-600">
         alt {moneyText(row.vendorTotalCostAlt, 2, config.format)}
       </span>
     ) : null}
