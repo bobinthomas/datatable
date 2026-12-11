@@ -366,9 +366,8 @@ Open questions (non-blocking, defaults chosen):
 Ranked against the code as it stands now that the audit trail exists, not against the
 original phase plan. Value means effect on the table's core job: defensible pricing
 decisions on imported data. Where an item overlaps one numbered above or the closing
-"Lower value / later" line, the rank here supersedes it. Items 17–29 are done except 27's server half; 30–32 are not started; 33 and 36 are done, 34 is
-started (preview and apply work; in-grid preview columns and saved scenarios are open), 35 is
-done, and 37–46 are not started.
+"Lower value / later" line, the rank here supersedes it. Items 17–29 are done except 27's server half; 30–32 are not started; 33–46 are done (in-grid
+scenario columns are deliberately left out).
 
 **Tier 1 — weakens or blocks the core job.**
 
@@ -635,8 +634,8 @@ Four recommendations from the same review (#27's server half, #30's real-device 
     reads the cell as the plain number 32.5, not 0.325, which only matters to a formula that
     multiplies a percent by a price. Covered by TC-XLSX-07 (the cell holds `32.5`, no scaling
     `%` format) plus the round-trip case, which still reads back `32.5`.
-34. **What-if scenarios with an impact preview.** 🟡 Started: the bar's **What if** button now
-    previews the staged values instead of writing them.
+34. **What-if scenarios with an impact preview.** ✅ Done: the bar's **What if** button
+    previews the staged values, and a scenario can be saved by name and loaded again.
     - `src/table/core/scenario.ts` is pure and shares `computeAdjustedValue` with the apply
       path, so the preview and the batch it becomes cannot disagree. It keeps only cells that
       actually move, counts blank/text cells as skipped, and rounds each cell, total, average
@@ -650,15 +649,23 @@ Four recommendations from the same review (#27's server half, #30's real-device 
       leaves no trace. Scope follows the bar (selection, else filtered rows) and the 50-row
       confirmation still runs. Discarding keeps the bar's staged values, so a scenario can be
       adjusted and previewed again.
+    - **Saved scenarios:** `state/scenarioPresets.ts` stores named target sets per table
+      (versioned, validated on read, cap 20, like row templates). **Save scenario** in the
+      preview prompts for a name; saving the same name replaces that preset and keeps its id.
+      The bar lists saved scenarios, and choosing one opens the same preview directly. Targets
+      whose column this table no longer has are dropped with a status note, so a preset cannot
+      write to a missing key.
+    - The preview panel is already a bottom sheet on a phone, so a scenario opened there covers
+      the card list; there are no per-card preview values.
     - Trade-off: the preview lives in the panel, not in extra grid columns, so a preview value
-      cannot reach a cell, an export or a save — the safe half of the item, and the reason
-      `Margin (scenario)` columns are still open. Also open: saving scenarios as reusable
-      presets per table, scenario rows in the audit log (they only exist as the batch they become),
-      and previewing a scenario across the phone cards.
+      cannot reach a cell, an export or a save. In-grid scenario columns were deliberately not
+      built: a real column would flow into copy, export, print and refresh, which breaks that
+      guarantee. `Margin (scenario)` columns are therefore out of scope, not pending. Still
+      open: scenario rows in the audit log (a scenario exists only as the batch it becomes).
     - Found and fixed on the way: the bar's first typed value used to switch a currency column
       from `%` to `=`, so `-8` became an invalid negative set; a draft now starts from
       `defaultOpFor(dataType)`.
-    Covered by TC-SCN-01…07 and TC-SMOKE-11.
+    Covered by TC-SCN-01…07, TC-SCP-01…06 and TC-SMOKE-11/22.
 35. **Decision notes per row and per batch.** ✅ Done: a reason can now sit beside the record of
     what changed.
     - `src/table/state/notes.ts` keeps three kinds per table in one versioned record: `batch`

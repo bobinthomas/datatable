@@ -218,6 +218,38 @@ test.describe('variant pricing table', () => {
     await expect(page.getByText(/Applied What if: price -1/)).toBeVisible();
   });
 
+  test('saves a scenario and loads it again', async ({ page }) => {
+    await importSmoke(page);
+    await page.getByRole('button', { name: 'Adjust', exact: true }).click();
+    await page.getByLabel('price adjustment type').selectOption('pct');
+    await page.getByLabel('price adjustment value').fill('-8');
+    await page.getByRole('button', { name: 'What if' }).click();
+    const preview = page.getByRole('dialog', { name: 'What if' });
+    await expect(preview).toBeVisible();
+
+    page.once('dialog', (dialog) => void dialog.accept('Weekend cut'));
+    await preview.getByRole('button', { name: 'Save scenario' }).click();
+    await expect(page.getByText('Saved scenario “Weekend cut”.')).toBeVisible();
+    await preview.getByRole('button', { name: 'Discard', exact: true }).click();
+
+    // A reload proves the preset is stored with the table, not in memory only.
+    await page.reload();
+    await expect(
+      page.getByRole('heading', { name: 'smoke', exact: true }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Adjust', exact: true }).click();
+    await page
+      .getByLabel('Saved scenarios')
+      .selectOption({ label: 'Weekend cut' });
+    const reopened = page.getByRole('dialog', { name: 'What if' });
+    await expect(reopened).toBeVisible();
+    await expect(reopened.getByLabel('Scenario name')).toHaveValue(
+      'Weekend cut',
+    );
+    await expect(reopened).toContainText('would change');
+    await reopened.getByRole('button', { name: 'Discard', exact: true }).click();
+  });
+
   test('writes a row note and a batch note', async ({ page }) => {
     await importSmoke(page);
 

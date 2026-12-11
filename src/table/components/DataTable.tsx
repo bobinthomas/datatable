@@ -74,6 +74,12 @@ import {
   type RowTemplate,
 } from '../state/rowTemplates';
 import {
+  addScenarioPreset,
+  loadScenarioPresets,
+  saveScenarioPresets,
+  type ScenarioPreset,
+} from '../state/scenarioPresets';
+import {
   clearViewState,
   DEFAULT_VIEW_STATE,
   loadSavedViews,
@@ -353,6 +359,9 @@ export function DataTable({
     targets: ScenarioTarget[];
     impact: ScenarioImpact;
   } | null>(null);
+  const [scenarioPresets, setScenarioPresets] = useState<ScenarioPreset[]>(() =>
+    loadScenarioPresets(storageScope),
+  );
   const [importOpen, setImportOpen] = useState(false);
   const [copyOpen, setCopyOpen] = useState(false);
   const [templates, setTemplates] = useState<RowTemplate[]>(() =>
@@ -2631,6 +2640,27 @@ export function DataTable({
     return writeAdjustments(changes, `Global adjustment: ${parts.join(', ')}`);
   };
 
+  /** Evaluates targets against the current scope and opens the preview. */
+  const openScenario = (targets: ScenarioTarget[], name?: string) => {
+    if (targets.length === 0) return;
+    const rows: ScenarioRow[] = adjustmentRows().map((row) => {
+      const values: Record<string, unknown> = {};
+      for (const target of targets) {
+        const config = configById.get(target.columnId);
+        values[target.columnId] = config
+          ? cellValue(row.id, target.columnId, row.values[config.key])
+          : undefined;
+      }
+      return { id: row.id, label: describeRow(row), values };
+    });
+
+    setScenario({
+      name: name ?? scenarioLabel(targets),
+      targets,
+      impact: buildScenario(rows, targets),
+    });
+  };
+
   /** Builds the what-if impact of staged changes. Writes nothing. */
   const previewAdjustments = (changes: AdjustmentChange[]) => {
     const targets: ScenarioTarget[] = changes.flatMap((change) => {
@@ -2646,24 +2676,60 @@ export function DataTable({
         },
       ];
     });
-    if (targets.length === 0) return;
+    openScenario(targets);
+  };
 
-    const rows: ScenarioRow[] = adjustmentRows().map((row) => {
-      const values: Record<string, unknown> = {};
-      for (const target of targets) {
-        const config = configById.get(target.columnId);
-        values[target.columnId] = config
-          ? cellValue(row.id, target.columnId, row.values[config.key])
-          : undefined;
-      }
-      return { id: row.id, label: describeRow(row), values };
+  /** Loads a saved scenario, dropping columns this table no longer has. */
+  const loadScenarioPreset = (id: string) => {
+    const preset = scenarioPresets.find((entry) => entry.id === id);
+    if (!preset) return;
+    const targets: ScenarioTarget[] = preset.targets.flatMap((target) => {
+      const config = configById.get(target.columnId);
+      if (!config || !isEditableColumn(config)) return [];
+      return [
+        {
+          columnId: target.columnId,
+          label: columnLabel(config, target.columnId),
+          op: target.op,
+          value: target.value,
+          decimals: config.format?.decimals ?? 2,
+        },
+      ];
     });
+    if (targets.length === 0) {
+      showStatus('No column in this table matches that scenario.');
+      return;
+    }
+    const dropped = preset.targets.length - targets.length;
+    if (dropped > 0) {
+      showStatus(
+        `Loaded “${preset.name}” — ${dropped} ${
+          dropped === 1 ? 'column is' : 'columns are'
+        } not in this table.`,
+      );
+    }
+    openScenario(targets, preset.name);
+  };
 
-    setScenario({
-      name: scenarioLabel(targets),
-      targets,
-      impact: buildScenario(rows, targets),
-    });
+  /** Saves the open scenario's targets, replacing one with the same name. */
+  const saveScenarioPreset = () => {
+    if (!scenario || !storageScope) return;
+    const suggested = scenario.name.replace(/^What if:\s*/i, '');
+    const name = window.prompt('Scenario name', suggested);
+    const trimmed = name?.trim() ?? '';
+    if (trimmed === '') return;
+    const next = addScenarioPreset(
+      scenarioPresets,
+      trimmed,
+      scenario.targets.map((target) => ({
+        columnId: target.columnId,
+        op: target.op,
+        value: target.value,
+      })),
+    );
+    setScenarioPresets(next);
+    saveScenarioPresets(next, storageScope);
+    showStatus(`Saved scenario “${trimmed}”.`);
   };
 
   /** Turns the previewed scenario into a real batch, or keeps it open when the
@@ -3350,6 +3416,11 @@ export function DataTable({
           scope={selectedIds.size > 0 ? 'selection' : 'filtered'}
           onApply={applyAdjustments}
           onPreview={previewAdjustments}
+          presets={scenarioPresets.map((preset) => ({
+            id: preset.id,
+            name: preset.name,
+          }))}
+          onLoadPreset={loadScenarioPreset}
           onClose={() => setAdjustOpen(false)}
         />
       ) : null}
@@ -3367,6 +3438,7 @@ export function DataTable({
             )
           }
           onApply={applyScenario}
+          onSavePreset={saveScenarioPreset}
           onDiscard={() => setScenario(null)}
         />
       ) : null}

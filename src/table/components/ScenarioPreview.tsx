@@ -11,6 +11,8 @@ export interface ScenarioPreviewProps {
   formatValue: (columnId: string, value: number) => string;
   onNameChange: (name: string) => void;
   onApply: () => void;
+  /** Saves these targets as a named scenario for this table. */
+  onSavePreset?: () => void;
   onDiscard: () => void;
 }
 
@@ -38,6 +40,7 @@ export function ScenarioPreview({
   formatValue,
   onNameChange,
   onApply,
+  onSavePreset,
   onDiscard,
 }: ScenarioPreviewProps) {
   const preview = impact.cells.slice(0, PREVIEW_CELLS);
@@ -201,6 +204,15 @@ export function ScenarioPreview({
         ) : null}
 
         <div className="mt-3 flex items-center justify-end gap-1.5">
+          {onSavePreset ? (
+            <button
+              type="button"
+              onClick={onSavePreset}
+              className="mr-auto rounded-md border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 transition hover:bg-slate-50"
+            >
+              Save scenario
+            </button>
+          ) : null}
           <button
             type="button"
             onClick={onDiscard}

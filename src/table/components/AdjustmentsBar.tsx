@@ -28,6 +28,9 @@ interface AdjustmentsBarProps {
   onApply: (changes: AdjustmentChange[]) => number | null;
   /** Opens the what-if preview for the same staged changes, writing nothing. */
   onPreview: (changes: AdjustmentChange[]) => void;
+  /** Saved scenarios for this table, loaded straight into the preview. */
+  presets?: { id: string; name: string }[];
+  onLoadPreset?: (id: string) => void;
   onClose: () => void;
 }
 
@@ -51,6 +54,8 @@ export function AdjustmentsBar({
   scope,
   onApply,
   onPreview,
+  presets = [],
+  onLoadPreset,
   onClose,
 }: AdjustmentsBarProps) {
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
@@ -148,6 +153,25 @@ export function AdjustmentsBar({
         >
           What if
         </button>
+        {presets.length > 0 && onLoadPreset ? (
+          <select
+            aria-label="Saved scenarios"
+            defaultValue=""
+            onChange={(event) => {
+              const id = event.target.value;
+              event.target.value = '';
+              if (id) onLoadPreset(id);
+            }}
+            className="h-7 max-w-[170px] rounded border border-slate-200 bg-white px-1 text-[11px] text-slate-600 focus:border-slate-400 focus:outline-none"
+          >
+            <option value="">Saved scenario…</option>
+            {presets.map((preset) => (
+              <option key={preset.id} value={preset.id}>
+                {preset.name}
+              </option>
+            ))}
+          </select>
+        ) : null}
         <button
           type="button"
           onClick={apply}

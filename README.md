@@ -19,8 +19,8 @@ React 19, TypeScript, Vite, TanStack Table v8, TanStack Virtual, Tailwind CSS 4.
 npm install
 npm run dev        # Vite dev server, http://localhost:5173
 npm run typecheck  # tsc --noEmit
-npm test           # Vitest unit suite (350 cases)
-npm run test:e2e   # Playwright browser suite (33 cases, includes axe and visual checks)
+npm test           # Vitest unit suite (356 cases)
+npm run test:e2e   # Playwright browser suite (34 cases, includes axe and visual checks)
 npm run build      # typecheck + production build
 ```
 
@@ -45,12 +45,12 @@ history and its undo batches, the audit log and its archive, CSV and XLSX
 parsing, refresh conflicts, adjustments, integrity checks, revert plans,
 selection and fill maths, row insertion/templates/transfers, validation, the
 protected/required rules, the persisted per-table undo stack, and the identity,
-hash-chain and sync-outbox seams, and the row-source engine: 350 cases in 39
+hash-chain and sync-outbox seams, and the row-source engine: 356 cases in 40
 files.
 
 The browser suite (`e2e/smoke.spec.ts`, `e2e/phone.spec.ts` and
 `e2e/a11y.spec.ts` and `e2e/visual.spec.ts`, configured in
-`playwright.config.ts`) drives Chromium through 33 tests: import, edit → undo, paste, the fill handle, refresh, the adjustments
+`playwright.config.ts`) drives Chromium through 34 tests: import, edit → undo, paste, the fill handle, refresh, the adjustments
 bar, copy-out with a real `Ctrl+C` read back from the clipboard, a per-cell
 refresh conflict review, protected/required fields, insert above plus a saved
 template row, copying a row into another saved table, the command palette, the
@@ -244,7 +244,10 @@ view.
   change, and the first rows with `Today → After → Δ`. Blank and text cells are
   counted as skipped. **Discard** writes nothing; **Apply** replays the same
   changes through one audit batch named “What if: …” and one undo step. Nothing
-  from a preview can reach a cell, an export or a save.
+  from a preview can reach a cell, an export or a save. **Save scenario** stores
+  the named targets with the table, and **Saved scenario…** in the bar reopens
+  the preview; saving the same name updates that preset, and a preset drops
+  columns the table no longer has.
 - **Single undo/redo log** for cell edits, bulk applies, refresh resets, structural
   column changes and row add/duplicate/delete: `Ctrl+Z` / `Ctrl+Shift+Z`, with a
   toast naming the step. Drags coalesce into one entry. Each table keeps its

@@ -239,6 +239,13 @@ Browser check (Playwright, Chromium):
 | TC-VIS-02 | Filter bar | The active-search filter bar matches the baseline | Pass |
 | TC-VIS-03 | Phone cards | 390 × 844 card list matches the baseline | Pass |
 | TC-VIS-04 | Phone sheet | The open action sheet matches the baseline | Pass |
+| TC-SCP-01 | Add preset | Name is trimmed and the preset is stored with its targets | Pass |
+| TC-SCP-02 | Invalid preset | A blank name or no targets is refused | Pass |
+| TC-SCP-03 | Replace by name | Saving the same name replaces the preset and keeps its id | Pass |
+| TC-SCP-04 | Cap | Only the newest 20 presets are kept | Pass |
+| TC-SCP-05 | Storage | Save/load/clear round-trip per table; malformed targets are dropped | Pass |
+| TC-SCP-06 | Remove | The matching preset is removed; a missing id returns the same array | Pass |
+| TC-SMOKE-22 | Saved scenario | Saving “Weekend cut” and reloading reopens its preview from Saved scenario…, with no write | Pass |
 | TC-SMOKE-21 | Palette run | Ctrl+K opens it, typing “compact” and Enter sets compact density and closes it; Escape closes without running | Pass |
 | TC-SMOKE-20 | Shared row template | Saving a row to the Shared tab shows “4 matched · 0 omitted”; the preview confirms every value matches, and the insert adds the row | Pass |
 | TC-SMOKE-19 | Tolerant ERP import | Importing `erp.csv` shows “9 values needed a tolerant number read”, “Price uses comma decimals (1.234 reads as 1234)” and “1 value could not be read in Price”; the preview marks a tolerant cell in amber; the table is created | Pass |
