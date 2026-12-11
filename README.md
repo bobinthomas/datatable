@@ -259,6 +259,9 @@ view.
   template can be inserted in any table. Values are matched by column key. A
   shared template shows its matched and omitted column counts, and the preview
   names the omitted columns before it writes a row.
+- **Command palette** — press `Ctrl/Cmd+K` to search every table action by name
+  or keyword (add, import, export, density, undo and more), then press Enter to
+  run it. This is the keyboard path for actions that have no shortcut.
 - **Copy to table…** — send the selected rows to another saved table: only
   columns whose keys that table also has receive values, rows are appended with
   the target's own ids, and the status line reports how many columns matched.
@@ -495,6 +498,7 @@ view.
 | Sort | Click a header; Shift-click to add a sort |
 | Filter | Filter button in the column header |
 | Undo / redo | Ctrl/Cmd+Z / Ctrl/Cmd+Shift+Z |
+| Find an action | Ctrl/Cmd+K, type, then Enter |
 | Paste a block | Ctrl/Cmd+V at the active cell |
 | Fill down | Ctrl/Cmd+D |
 | Resize a column | Drag the header edge, or double-click to auto-fit |

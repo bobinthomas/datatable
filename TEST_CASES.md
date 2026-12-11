@@ -226,6 +226,12 @@ Browser check (Playwright, Chromium):
 | --- | --- | --- | --- |
 | TC-SMOKE-18 | Structural undo survives reload | Adding a row, reloading the page, then pressing Ctrl+Z removes the added row and the count returns to 5 | Pass |
 | TC-SMOKE-17 | Paste by header row | Pasting `sku\tprice` followed by `SKU-1\t999` reports “using the header row” and writes 999 into the price cell | Pass |
+| TC-CMD-01 | Empty search | Every command is returned for a blank query | Pass |
+| TC-CMD-02 | Search | A label word and a keyword both match | Pass |
+| TC-CMD-03 | Every word | All query words must match; “export history” finds nothing | Pass |
+| TC-CMD-04 | Ranking | A label start ranks above a keyword match; ties keep registry order | Pass |
+| TC-CMD-05 | Disabled commands | A disabled command stays in the list | Pass |
+| TC-SMOKE-21 | Palette run | Ctrl+K opens it, typing “compact” and Enter sets compact density and closes it; Escape closes without running | Pass |
 | TC-SMOKE-20 | Shared row template | Saving a row to the Shared tab shows “4 matched · 0 omitted”; the preview confirms every value matches, and the insert adds the row | Pass |
 | TC-SMOKE-19 | Tolerant ERP import | Importing `erp.csv` shows “9 values needed a tolerant number read”, “Price uses comma decimals (1.234 reads as 1234)” and “1 value could not be read in Price”; the preview marks a tolerant cell in amber; the table is created | Pass |
 

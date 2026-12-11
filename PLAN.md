@@ -868,12 +868,24 @@ Four recommendations from the same review (#27's server half, #30's real-device 
       omitted columns, and the insert copies only keys the target table still has. Also open:
       the shared list is local to this browser, like the per-table list, and is not part of a
       JSON backup. Covered by TC-TPL-07/08, TC-INS-10 and TC-SMOKE-20.
-44. **A command palette.** The toolbar, menus and dialogs now expose roughly thirty actions.
-    Approach: one action registry (id, label, keywords, enabled, run) built from the handlers
-    the toolbar already uses, opened with Ctrl/Cmd+K and searchable. Why: cheaper than more
-    toolbar density and the only keyboard path for actions that have no shortcut. Trade-off:
-    the registry is another surface to keep in sync unless the toolbar is refactored to read it
-    — do that in the same change or not at all.
+44. **A command palette.** ✅ Done: one action list, opened with Ctrl/Cmd+K.
+    - `core/commandPalette` defines `Command` (id, label, keywords, hint, enabled, run) and
+      `filterCommands`. Search needs every typed word in the label or keywords; a label start
+      ranks first, then a word start, then a loose match. Disabled commands stay listed.
+    - `CommandPalette` is a modal with a search box, Up/Down and Enter to run, Escape to close.
+      It does not stack over a dialog that is already open.
+    - DataTable builds the list once from the handlers it already has: add, duplicate, delete,
+      clear selection, import, change log, protected unlock, columns, adjust, expand/collapse,
+      density, export CSV/Excel/HTML, copy table, print, copy to another table, undo and redo.
+      The same buttons in the toolbar call the same `run` functions, so behavior has one path.
+    - Why: the toolbar cannot grow past its width, and some actions had no shortcut. Trade-off:
+      the registry is another surface to keep in sync. To limit drift, the plain toolbar
+      buttons (adjust, add row, change log, import, protected columns, columns, expand,
+      collapse, density) now call the registry rather than repeat their logic. Specialized
+      popovers (views, export menu, templates, rules, checks, group select) keep their own
+      controls, and their commands are not in the palette yet. Also open: the palette covers
+      actions, not navigation, and it lists disabled commands so the user can see why.
+      Covered by TC-CMD-01…05 and TC-SMOKE-21.
 45. **An automated accessibility gate.** Nothing in the project runs `axe`; #32 is blocked by
     hardware. Approach: `@axe-core/playwright` over the main desktop flow and the phone card
     view, failing on serious/critical violations, alongside the live-region assertions that

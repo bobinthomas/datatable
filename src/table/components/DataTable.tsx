@@ -94,8 +94,11 @@ import {
   mergeOverridesForTable,
   recordBatchEdit,
   recordStructuralChange,
+  redoLastChange,
   setAuditTableId,
   setStructuralHandlers,
+  undoLastChange,
+  useEditHistory,
   useEditHistoryHotkeys,
   useEditVersion,
   type CellEdit,
@@ -156,6 +159,8 @@ import {
   useTableNotes,
 } from '../state/notes';
 import { ColumnSettings } from './ColumnSettings';
+import { CommandPalette } from './CommandPalette';
+import type { Command } from '../core/commandPalette';
 import { CopyRowsDialog } from './CopyRowsDialog';
 import { ExportGateDialog } from './ExportGateDialog';
 import { ExportMenu } from './ExportMenu';
@@ -356,6 +361,8 @@ export function DataTable({
   const [sharedTemplates, setSharedTemplates] = useState<RowTemplate[]>(() =>
     loadSharedRowTemplates(),
   );
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const { canUndo, canRedo } = useEditHistory();
   /** Protected columns are writable only after this explicit, session unlock. */
   const [protectedUnlocked, setProtectedUnlocked] = useState(false);
   const [pagination, setPagination] = useState<PaginationState>({
@@ -2697,9 +2704,207 @@ export function DataTable({
     setRowNoteFor(null);
   };
 
+  const applyDensity = (option: 'compact' | 'comfortable') => {
+    setDensity(option);
+    setManualRowHeight(null);
+  };
+
+  /**
+   * The one action list behind the palette. The toolbar calls the same `run`
+   * functions, so an action cannot work in one place and not the other.
+   */
+  const commands: Command[] = [
+    {
+      id: 'add-row',
+      label: 'Add row',
+      keywords: 'new insert blank append',
+      enabled: canChangeRows,
+      hint: canChangeRows ? undefined : 'read-only',
+      run: addRow,
+    },
+    {
+      id: 'duplicate-rows',
+      label: 'Duplicate selected rows',
+      keywords: 'copy clone',
+      enabled: canChangeRows && selectedIds.size > 0,
+      run: duplicateSelectedRows,
+    },
+    {
+      id: 'delete-rows',
+      label: 'Delete selected rows',
+      keywords: 'remove',
+      enabled: canChangeRows && selectedIds.size > 0,
+      run: () => deleteRows([...selectedIds]),
+    },
+    {
+      id: 'clear-selection',
+      label: 'Clear selection',
+      keywords: 'deselect none',
+      enabled: selectedIds.size > 0,
+      run: clearSelection,
+    },
+    {
+      id: 'import',
+      label: 'Import CSV',
+      keywords: 'file excel spreadsheet upload',
+      run: () => setImportOpen(true),
+    },
+    {
+      id: 'change-log',
+      label: 'Open change log',
+      keywords: 'history audit log',
+      enabled: Boolean(storageScope),
+      hint: storageScope ? undefined : 'needs a saved table',
+      run: () => {
+        setAuditRowId(null);
+        setAuditOpen(true);
+      },
+    },
+    {
+      id: 'protected',
+      label: protectedUnlocked
+        ? 'Lock protected columns'
+        : 'Unlock protected columns',
+      keywords: 'permission edit lock',
+      enabled: protectedCount > 0,
+      hint: protectedCount > 0 ? undefined : 'no protected columns',
+      run: () => {
+        const next = !protectedUnlocked;
+        setProtectedUnlocked(next);
+        showStatus(
+          next
+            ? `Unlocked ${protectedCount} protected ${
+                protectedCount === 1 ? 'column' : 'columns'
+              } for this session — edits are still logged.`
+            : 'Protected columns are locked again.',
+        );
+      },
+    },
+    {
+      id: 'columns',
+      label: 'Columns',
+      keywords: 'settings show hide pin width',
+      run: () => setSettingsOpen((open) => !open),
+    },
+    {
+      id: 'adjust',
+      label: 'Adjust',
+      keywords: 'scenario what-if price',
+      run: () => setAdjustOpen((open) => !open),
+    },
+    {
+      id: 'expand',
+      label: 'Expand all',
+      keywords: 'groups variants open',
+      run: () => setExpanded(true),
+    },
+    {
+      id: 'collapse',
+      label: 'Collapse all',
+      keywords: 'groups variants close',
+      run: () => setExpanded({}),
+    },
+    {
+      id: 'density-compact',
+      label: 'Compact density',
+      keywords: 'rows tight spacing',
+      run: () => applyDensity('compact'),
+    },
+    {
+      id: 'density-comfortable',
+      label: 'Comfortable density',
+      keywords: 'rows wide spacing',
+      run: () => applyDensity('comfortable'),
+    },
+    {
+      id: 'export-csv',
+      label: 'Export CSV',
+      keywords: 'download file spreadsheet',
+      run: () => exportRows(false),
+    },
+    {
+      id: 'export-xlsx',
+      label: 'Export Excel',
+      keywords: 'download xlsx spreadsheet',
+      run: () => exportRows(false, 'xlsx'),
+    },
+    {
+      id: 'export-html',
+      label: 'Export HTML',
+      keywords: 'download web page',
+      run: () => runExport(false, 'html'),
+    },
+    {
+      id: 'copy-table',
+      label: 'Copy table',
+      keywords: 'clipboard formatted',
+      run: () => void copyFormattedTable(),
+    },
+    {
+      id: 'print',
+      label: 'Print',
+      keywords: 'paper pdf printer',
+      run: () => window.print(),
+    },
+    {
+      id: 'copy-to-table',
+      label: 'Copy selected rows to another table',
+      keywords: 'transfer move',
+      enabled: Boolean(onCopyRows) && selectedIds.size > 0,
+      run: () => setCopyOpen(true),
+    },
+    {
+      id: 'undo',
+      label: 'Undo',
+      keywords: 'history back reverse',
+      hint: 'Ctrl+Z',
+      enabled: canUndo,
+      run: () => {
+        const label = undoLastChange();
+        if (label) showStatus(`Undid “${label}” · Ctrl+Shift+Z to redo.`);
+      },
+    },
+    {
+      id: 'redo',
+      label: 'Redo',
+      keywords: 'history forward repeat',
+      hint: 'Ctrl+Shift+Z',
+      enabled: canRedo,
+      run: () => {
+        const label = redoLastChange();
+        if (label) showStatus(`Redid “${label}”.`);
+      },
+    },
+  ];
+  const action = (id: string) => commands.find((entry) => entry.id === id);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey) {
+        return;
+      }
+      if (event.key.toLowerCase() !== 'k') return;
+      event.preventDefault();
+      setPaletteOpen((open) => {
+        if (open) return false;
+        // Do not stack the palette over a dialog that is already open.
+        if (document.querySelector('[aria-modal="true"]')) return open;
+        return true;
+      });
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   return (
     <div className="relative flex h-full min-h-0 flex-col">
       <AnnounceRegions />
+      {paletteOpen ? (
+        <CommandPalette
+          commands={commands}
+          onClose={() => setPaletteOpen(false)}
+        />
+      ) : null}
       <p id="dt-grid-help" className="sr-only">
         Editable grid. Use the arrow keys to move between cells, Home and End
         for the ends of a row, Page Up and Page Down to move a page, Enter to
@@ -2889,7 +3094,7 @@ export function DataTable({
             type="button"
             className={adjustOpen ? TOOL_BUTTON_ACTIVE : TOOL_BUTTON}
             aria-expanded={adjustOpen}
-            onClick={() => setAdjustOpen((open) => !open)}
+            onClick={() => action('adjust')?.run()}
           >
             Adjust
           </button>
@@ -2898,7 +3103,7 @@ export function DataTable({
               type="button"
               aria-label="Add row"
               className={TOOL_BUTTON}
-              onClick={addRow}
+              onClick={() => action('add-row')?.run()}
             >
               + Row
             </button>
@@ -2927,10 +3132,7 @@ export function DataTable({
               type="button"
               aria-haspopup="dialog"
               className={auditOpen ? TOOL_BUTTON_ACTIVE : TOOL_BUTTON}
-              onClick={() => {
-                setAuditRowId(null);
-                setAuditOpen(true);
-              }}
+              onClick={() => action('change-log')?.run()}
             >
               Change log
               {auditEntries.length > 0 ? (
@@ -2944,7 +3146,7 @@ export function DataTable({
             type="button"
             className={importOpen ? TOOL_BUTTON_ACTIVE : TOOL_BUTTON}
             aria-expanded={importOpen}
-            onClick={() => setImportOpen(true)}
+            onClick={() => action('import')?.run()}
           >
             Import CSV
           </button>
@@ -2958,17 +3160,7 @@ export function DataTable({
                   ? 'Lock the protected columns again'
                   : 'Allow edits in protected columns for this session'
               }
-              onClick={() => {
-                const next = !protectedUnlocked;
-                setProtectedUnlocked(next);
-                showStatus(
-                  next
-                    ? `Unlocked ${protectedCount} protected ${
-                        protectedCount === 1 ? 'column' : 'columns'
-                      } for this session — edits are still logged.`
-                    : 'Protected columns are locked again.',
-                );
-              }}
+              onClick={() => action('protected')?.run()}
             >
               {protectedUnlocked ? '🔓 Lock columns' : '🔒 Unlock columns'}
             </button>
@@ -2977,7 +3169,7 @@ export function DataTable({
             type="button"
             className={settingsOpen ? TOOL_BUTTON_ACTIVE : TOOL_BUTTON}
             aria-expanded={settingsOpen}
-            onClick={() => setSettingsOpen((open) => !open)}
+            onClick={() => action('columns')?.run()}
           >
             Columns
             {Object.keys(columnState.overrides).length > 0 ? (
@@ -2989,14 +3181,14 @@ export function DataTable({
           <button
             type="button"
             className={TOOL_BUTTON}
-            onClick={() => setExpanded(true)}
+            onClick={() => action('expand')?.run()}
           >
             Expand all
           </button>
           <button
             type="button"
             className={TOOL_BUTTON}
-            onClick={() => setExpanded({})}
+            onClick={() => action('collapse')?.run()}
           >
             Collapse all
           </button>
@@ -3005,10 +3197,13 @@ export function DataTable({
               <button
                 key={option}
                 type="button"
-                onClick={() => {
-                  setDensity(option);
-                  setManualRowHeight(null);
-                }}
+                onClick={() =>
+                  action(
+                    option === 'compact'
+                      ? 'density-compact'
+                      : 'density-comfortable',
+                  )?.run()
+                }
                 aria-pressed={density === option}
                 className={`shrink-0 rounded px-2 py-[3px] text-[11px] font-medium capitalize transition ${
                   density === option ? DENSITY_ACTIVE : DENSITY_IDLE

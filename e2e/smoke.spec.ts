@@ -407,6 +407,28 @@ test.describe('variant pricing table', () => {
     await expect(cell(page, 'Charlie')).toBeVisible();
   });
 
+  test('runs a toolbar action from the command palette', async ({ page }) => {
+    await importSmoke(page);
+    await page.keyboard.press('Control+k');
+    const palette = page.getByRole('dialog', { name: 'Command palette' });
+    await expect(palette).toBeVisible();
+    await expect(palette.getByText('Add row')).toBeVisible();
+
+    await page.getByLabel('Search commands').fill('compact');
+    await page.keyboard.press('Enter');
+    await expect(palette).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'compact' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+
+    // Escape also closes without running a command.
+    await page.keyboard.press('Control+k');
+    await expect(palette).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(palette).toHaveCount(0);
+  });
+
   test('shares a row template and previews its match', async ({ page }) => {
     await importSmoke(page);
     await page.getByRole('checkbox', { name: 'Select row' }).first().click();
