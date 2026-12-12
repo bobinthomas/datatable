@@ -23,6 +23,11 @@ export interface ImportReport {
   toleratedColumns?: { label: string; count: number }[];
   /** Columns whose decimal style was decided from their values. */
   decimalColumns?: { label: string; style: DecimalStyle }[];
+  /**
+   * Digit-only columns kept as text because they are codes (leading zeros,
+   * barcode-length values or an identifier header), so `00123` stays `00123`.
+   */
+  identifierColumns?: string[];
   /** Preview cells (0-based row and column key) the tolerant read touched. */
   tolerantCells?: { row: number; key: string }[];
   emptyCells: number;
@@ -37,6 +42,9 @@ export function describeImportReport(report: ImportReport): string[] {
       : '',
     report.mixedTypeColumns.length > 0
       ? `Mixed values kept as text: ${report.mixedTypeColumns.join(', ')}`
+      : '',
+    report.identifierColumns && report.identifierColumns.length > 0
+      ? `Kept as codes with leading zeros intact: ${report.identifierColumns.join(', ')}`
       : '',
     ...(report.unparsedColumns && report.unparsedColumns.length > 0
       ? report.unparsedColumns.map(
@@ -174,6 +182,28 @@ function detectType(stats: NumericStats): DataType {
   return 'number';
 }
 
+const DIGITS_ONLY = /^\d+$/;
+/** Headers that name a code rather than a quantity. */
+const IDENTIFIER_HEADER =
+  /\b(sku|barcode|bar code|ean|upc|gtin|isbn|asin|mpn|plu|part\s*(no|num|number|#)|item\s*(no|num|number|code|#)|product\s*code|article\s*(no|number)|code|id|zip|postcode|postal\s*code|phone)\b/i;
+
+/**
+ * A digit-only column is a code, not a number, when any value has a leading
+ * zero (`00123`), any value is barcode-length (12+ digits: UPC, EAN, GTIN), or
+ * the header names an identifier. Reading such a column as a number would drop
+ * its zeros and let the footer sum barcodes.
+ */
+function looksLikeIdentifier(label: string, samples: string[]): boolean {
+  const values = samples.map((value) => value.trim()).filter(Boolean);
+  if (values.length === 0) return false;
+  if (!values.every((value) => DIGITS_ONLY.test(value))) return false;
+  if (values.some((value) => value.length > 1 && value.startsWith('0'))) {
+    return true;
+  }
+  if (values.some((value) => value.length >= 12)) return true;
+  return IDENTIFIER_HEADER.test(label);
+}
+
 function columnFor(label: string, type: DataType, key: string): ColumnConfig {
   const numeric = type === 'number' || type === 'currency' || type === 'percent';
   const align: Align | undefined = numeric ? 'right' : undefined;
@@ -231,9 +261,13 @@ export function tableFromMatrix(
     numericStats(samples[index], styles[index]),
   );
 
+  const identifiers = labels.map((label, index) =>
+    looksLikeIdentifier(label, samples[index]),
+  );
   const columns = labels.map((label, index) => {
     const key = uniqueKey(slugKey(label), usedKeys);
-    return columnFor(label, detectType(stats[index]), key);
+    const type = identifiers[index] ? 'text' : detectType(stats[index]);
+    return columnFor(label, type, key);
   });
 
   const tableName = name.replace(/\.(csv|tsv|txt|xlsx|xls)$/i, '').trim();
@@ -324,6 +358,9 @@ export function tableFromMatrix(
       0,
     ),
     toleratedColumns,
+    identifierColumns: columns
+      .filter((_column, index) => identifiers[index])
+      .map((column) => column.label),
     decimalColumns: numericColumns
       .filter(({ index }) => styles[index] === 'comma')
       .map(({ column }) => ({ label: column.label, style: 'comma' as const })),
