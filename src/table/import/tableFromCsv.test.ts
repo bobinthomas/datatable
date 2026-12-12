@@ -258,3 +258,65 @@ describe('tableFromCsv — tolerant ERP export', () => {
     expect(notes).toContain('1 value could not be read in Qty');
   });
 });
+
+describe('tableFromCsv — identifier codes', () => {
+  it('TC-IMP-23 keeps leading-zero codes as text with their zeros', () => {
+    const table = tableFromCsv(
+      lines('Item,Price', '00123,$4.50', '04567,$5.00', '12000,$6.00'),
+      'supplier.csv',
+    );
+    expect(table.columns[0].dataType).toBe('text');
+    expect(table.rows.map((row) => row.values.item)).toEqual([
+      '00123',
+      '04567',
+      '12000',
+    ]);
+    expect(table.columns[1].dataType).toBe('currency');
+  });
+
+  it('TC-IMP-24 keeps barcode-length numbers as text', () => {
+    const table = tableFromCsv(
+      lines('GTIN,Qty', '5012345678900,3', '4006381333931,7'),
+      'x.csv',
+    );
+    expect(table.columns[0].dataType).toBe('text');
+    expect(table.rows[0].values.gtin).toBe('5012345678900');
+    expect(table.columns[1].dataType).toBe('number');
+  });
+
+  it('TC-IMP-25 treats digit-only identifier headers as codes', () => {
+    const table = tableFromCsv(
+      lines('SKU,Barcode,Part No,Qty', '1001,123456,77,5', '1002,654321,78,6'),
+      'x.csv',
+    );
+    expect(table.columns.slice(0, 3).map((column) => column.dataType)).toEqual([
+      'text',
+      'text',
+      'text',
+    ]);
+    expect(table.columns[3].dataType).toBe('number');
+    expect(table.columns[0].aggregate).toBeUndefined();
+  });
+
+  it('TC-IMP-26 leaves ordinary numbers and mixed SKUs alone', () => {
+    const table = tableFromCsv(
+      lines('Qty,Cost,SKU', '10,1.50,AB-01', '200,0.75,AB-02'),
+      'x.csv',
+    );
+    expect(table.columns[0].dataType).toBe('number');
+    expect(table.columns[1].dataType).toBe('number');
+    expect(table.columns[2].dataType).toBe('text');
+    expect(table.report?.identifierColumns).toEqual([]);
+  });
+
+  it('TC-IMP-27 reports the columns it kept as codes', () => {
+    const table = tableFromCsv(
+      lines('EAN,Price', '0012345678905,$1.00'),
+      'x.csv',
+    );
+    expect(table.report?.identifierColumns).toEqual(['EAN']);
+    expect(describeImportReport(table.report!)).toContain(
+      'Kept as codes with leading zeros intact: EAN',
+    );
+  });
+});
