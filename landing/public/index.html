@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ledgergrid: the React data grid for data where mistakes cost money</title>
+<meta name="description" content="A React data grid with refresh-and-reconcile import, what-if previews of bulk edits, batch revert and an append-only change log. Range selection, fill handle, grouping and Excel export in the box.">
+<meta property="og:title" content="Ledgergrid: the React data grid for data where mistakes cost money">
+<meta property="og:description" content="Re-import this week's ERP file over edited data and review every conflicting cell. Preview bulk edits. Revert any batch.">
+<meta property="og:type" content="website">
+<style>
+  :root {
+    --ink: #14181f;
+    --ink-2: #3a4250;
+    --ink-3: #6b7383;
+    --paper: #f7f5f0;
+    --card: #ffffff;
+    --line: #e2ded4;
+    --accent: #0f5c4a;
+    --accent-ink: #ffffff;
+    --accent-soft: #e3efe9;
+    --up: #0f7a3e;
+    --down: #b4232f;
+    --warn-soft: #fff4d6;
+    --warn-line: #e8c76b;
+    --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+    --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    font-family: var(--sans);
+    color: var(--ink);
+    background: var(--paper);
+    line-height: 1.55;
+    font-size: 17px;
+  }
+  a { color: var(--accent); }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+  .skip { position: absolute; left: -9999px; }
+  .skip:focus { left: 16px; top: 16px; background: var(--card); padding: 8px 12px; z-index: 10; }
+
+  /* header */
+  header.top { padding: 20px 0; }
+  header.top .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: -0.01em; color: var(--ink); text-decoration: none; }
+  .mark { width: 26px; height: 26px; border-radius: 6px; background: var(--accent); display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 5px; }
+  .mark i { background: rgba(255,255,255,.85); border-radius: 1px; }
+  .mark i:nth-child(4) { background: #9fe0c3; }
+  nav.top a { color: var(--ink-2); text-decoration: none; margin-left: 20px; font-size: 15px; }
+  nav.top a:hover { color: var(--ink); }
+  @media (max-width: 640px) {
+    nav.top a:not(:last-child) { display: none; }
+    .demo table.grid th, .demo table.grid td { padding: 8px 8px; }
+    .choice button { min-width: 0; }
+  }
+  @media (max-width: 480px) {
+    .demo table.grid th:nth-child(3), .demo table.grid td:nth-child(3) { display: none; }
+    .demo-bar { flex-wrap: wrap; }
+  }
+
+  /* hero */
+  .hero { padding-top: 40px; padding-bottom: 56px; }
+  .eyebrow { font-family: var(--mono); font-size: 13px; color: var(--accent); letter-spacing: .02em; }
+  h1 { font-size: clamp(34px, 5.4vw, 58px); line-height: 1.05; letter-spacing: -0.03em; margin: 14px 0 18px; max-width: 15ch; }
+  .lede { font-size: 20px; color: var(--ink-2); max-width: 46ch; margin: 0 0 28px; }
+  .hero-grid { display: grid; grid-template-columns: 1fr; gap: 40px; align-items: start; }
+  .hero-grid > * { min-width: 0; }
+  @media (min-width: 940px) { .hero-grid { grid-template-columns: 1fr 1.05fr; } }
+
+  /* form */
+  form.waitlist { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px; max-width: 460px; }
+  form.waitlist label { display: block; font-size: 14px; font-weight: 600; margin: 0 0 6px; }
+  form.waitlist .hint { font-weight: 400; color: var(--ink-3); }
+  form.waitlist input, form.waitlist textarea, form.waitlist select {
+    width: 100%; font: inherit; font-size: 16px; color: var(--ink);
+    border: 1px solid #cfcabd; border-radius: 8px; padding: 10px 12px; background: #fff; margin-bottom: 14px;
+  }
+  form.waitlist textarea { min-height: 70px; resize: vertical; }
+  form.waitlist input:focus, form.waitlist textarea:focus, form.waitlist select:focus,
+  button:focus-visible, a:focus-visible { outline: 3px solid #7cc7a8; outline-offset: 2px; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; font: inherit; font-weight: 650; font-size: 16px;
+    background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 8px; padding: 12px 18px; cursor: pointer; min-height: 44px; text-decoration: none; }
+  .btn:hover { background: #0b4a3b; }
+  .btn.ghost { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
+  .btn.ghost:hover { background: var(--accent-soft); }
+  .form-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .fine { font-size: 13px; color: var(--ink-3); margin: 10px 0 0; }
+  .status { font-size: 15px; margin: 12px 0 0; min-height: 1.4em; }
+  .status.ok { color: var(--up); }
+  .status.err { color: var(--down); }
+  .hp { position: absolute; left: -9999px; }
+
+  /* demo widget */
+  .demo { background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 1px 0 #ece8de, 0 18px 40px -24px rgba(20,24,31,.25); overflow: hidden; }
+  .demo-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-bottom: 1px solid var(--line); background: #fbfaf7; }
+  .demo-bar strong { font-size: 14px; }
+  .demo-bar .file { font-family: var(--mono); font-size: 12px; color: var(--ink-3); }
+  .pill { font-size: 12px; font-weight: 650; border-radius: 999px; padding: 3px 9px; background: var(--warn-soft); border: 1px solid var(--warn-line); color: #6a4d00; white-space: nowrap; }
+  .pill.done { background: var(--accent-soft); border-color: #a9d3c1; color: var(--accent); }
+  table.grid { width: 100%; border-collapse: collapse; font-size: 14px; }
+  table.grid th { text-align: left; font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); font-weight: 650; padding: 9px 12px; border-bottom: 1px solid var(--line); background: #fbfaf7; }
+  table.grid td { padding: 10px 12px; border-bottom: 1px solid #efece5; vertical-align: top; }
+  table.grid tr:last-child td { border-bottom: 0; }
+  .num { font-family: var(--mono); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+  .code { font-family: var(--mono); font-size: 13px; }
+  .conflict { background: #fffaf0; }
+  .choice { display: flex; flex-direction: column; gap: 4px; align-items: flex-end; }
+  .choice button { font: inherit; font-family: var(--mono); font-size: 13px; border: 1px solid #d8d3c7; background: #fff; border-radius: 6px; padding: 3px 8px; cursor: pointer; min-width: 132px; text-align: right; color: var(--ink-2); }
+  .choice button span { font-family: var(--sans); font-size: 11px; color: var(--ink-3); margin-right: 6px; }
+  .choice button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); font-weight: 650; }
+  .demo-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 14px; border-top: 1px solid var(--line); background: #fbfaf7; font-size: 13px; color: var(--ink-3); flex-wrap: wrap; }
+  .tag-new { font-size: 11px; font-weight: 700; color: var(--accent); background: var(--accent-soft); border-radius: 4px; padding: 1px 5px; margin-left: 6px; }
+  .tag-gone { font-size: 11px; font-weight: 700; color: var(--down); background: #fbe6e8; border-radius: 4px; padding: 1px 5px; margin-left: 6px; }
+
+  /* sections */
+  section { padding: 64px 0; border-top: 1px solid var(--line); }
+  h2 { font-size: clamp(26px, 3.4vw, 36px); letter-spacing: -0.02em; line-height: 1.15; margin: 0 0 14px; max-width: 24ch; }
+  .sub { color: var(--ink-2); max-width: 60ch; margin: 0 0 32px; }
+  .three { display: grid; gap: 20px; grid-template-columns: 1fr; }
+  @media (min-width: 820px) { .three { grid-template-columns: repeat(3, 1fr); } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 22px; }
+  .card h3 { margin: 0 0 8px; font-size: 19px; letter-spacing: -0.01em; }
+  .card p { margin: 0; color: var(--ink-2); font-size: 16px; }
+  .card .k { font-family: var(--mono); font-size: 12px; color: var(--accent); margin-bottom: 10px; display: block; }
+
+  /* what-if strip */
+  .whatif { font-family: var(--mono); font-size: 13px; background: var(--ink); color: #e9ecef; border-radius: 10px; padding: 16px 18px; margin-top: 14px; overflow-x: auto; }
+  .whatif .row { display: grid; grid-template-columns: 9ch 9ch 9ch 9ch; gap: 14px; white-space: nowrap; }
+  .whatif .h { color: #8f98a8; }
+  .whatif .up { color: #7fe0a8; }
+  .whatif .down { color: #ff9aa4; }
+
+  /* comparison */
+  .table-scroll { overflow-x: auto; background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+  table.compare { width: 100%; border-collapse: collapse; font-size: 15px; min-width: 620px; }
+  table.compare th, table.compare td { padding: 12px 16px; border-bottom: 1px solid #efece5; text-align: left; }
+  table.compare thead th { font-size: 13px; color: var(--ink-3); font-weight: 650; background: #fbfaf7; }
+  table.compare td.c, table.compare th.c { text-align: center; white-space: nowrap; }
+  table.compare tr.group td { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); background: #fbfaf7; font-weight: 650; }
+  .yes { color: var(--up); font-weight: 700; }
+  .no { color: #9aa1ad; }
+  .part { color: #8a6a00; }
+  .ours { background: #f3f9f6; }
+
+  /* list */
+  ul.ticks { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px 28px; grid-template-columns: 1fr; }
+  @media (min-width: 720px) { ul.ticks { grid-template-columns: 1fr 1fr; } }
+  ul.ticks li { padding-left: 26px; position: relative; color: var(--ink-2); }
+  ul.ticks li::before { content: ""; position: absolute; left: 2px; top: .55em; width: 12px; height: 7px; border-left: 2px solid var(--accent); border-bottom: 2px solid var(--accent); transform: rotate(-45deg); }
+
+  /* pricing */
+  .tiers { display: grid; gap: 20px; grid-template-columns: 1fr; }
+  @media (min-width: 820px) { .tiers { grid-template-columns: 1fr 1fr; } }
+  .tier { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 24px; }
+  .tier.pro { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+  .tier h3 { margin: 0; font-size: 20px; }
+  .price { font-size: 30px; font-weight: 750; letter-spacing: -0.02em; margin: 8px 0 4px; }
+  .price small { font-size: 15px; font-weight: 500; color: var(--ink-3); }
+  .tier p { color: var(--ink-2); margin: 0 0 14px; font-size: 16px; }
+
+  /* faq */
+  details { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 18px; margin-bottom: 10px; }
+  summary { cursor: pointer; font-weight: 650; }
+  details p { color: var(--ink-2); margin: 10px 0 0; }
+
+  footer { padding: 40px 0 56px; color: var(--ink-3); font-size: 14px; border-top: 1px solid var(--line); }
+  @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#">
+      <span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      Ledgergrid
+    </a>
+    <nav class="top" aria-label="Page">
+      <a href="#reconcile">Reconcile</a>
+      <a href="#compare">Compare</a>
+      <a href="#pricing">Pricing</a>
+      <a href="#join">Early access</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <div class="wrap hero">
+    <div class="hero-grid">
+      <div>
+        <div class="eyebrow">React data grid · early access</div>
+        <h1>The data grid for data where mistakes cost money.</h1>
+        <p class="lede">Spreadsheet-grade editing, plus the part every back-office team ends up building badly by hand: re-importing this week's file over last week's edits, previewing bulk changes, and undoing the one that went wrong.</p>
+        <div class="form-row">
+          <a class="btn" href="#join">Get early access</a>
+          <a class="btn ghost" href="#reconcile">See how reconcile works</a>
+        </div>
+      </div>
+
+      <!-- Interactive illustration of the refresh-conflict review -->
+      <div class="demo" role="region" aria-label="Example: reviewing a refreshed supplier file">
+        <div class="demo-bar">
+          <div>
+            <strong>Refresh from file</strong><br>
+            <span class="file">supplier_prices_week50.xlsx</span>
+          </div>
+          <span class="pill" id="pill">2 conflicts to review</span>
+        </div>
+        <table class="grid">
+          <thead>
+            <tr><th scope="col">SKU</th><th scope="col">Item</th><th scope="col" style="text-align:right">Cost</th><th scope="col" style="text-align:right">Price</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="code">004512</td><td>Linen shirt · M</td>
+              <td class="num">14.20 <span style="color:var(--down)">▲</span></td>
+              <td class="num">34.00</td>
+            </tr>
+            <tr class="conflict" data-conflict>
+              <td class="code">004513</td><td>Linen shirt · L</td>
+              <td class="num">14.20</td>
+              <td>
+                <div class="choice" role="group" aria-label="Price for 004513">
+                  <button type="button" aria-pressed="true" data-pick="mine"><span>your edit</span>36.50</button>
+                  <button type="button" aria-pressed="false" data-pick="file"><span>file</span>34.00</button>
+                </div>
+              </td>
+            </tr>
+            <tr class="conflict" data-conflict>
+              <td class="code">007710</td><td>Wool scarf</td>
+              <td class="num">9.80</td>
+              <td>
+                <div class="choice" role="group" aria-label="Price for 007710">
+                  <button type="button" aria-pressed="false" data-pick="mine"><span>your edit</span>22.00</button>
+                  <button type="button" aria-pressed="true" data-pick="file"><span>file</span>24.50</button>
+                </div>
+              </td>
+            </tr>
+            <tr>
+              <td class="code">008001</td><td>Canvas tote<span class="tag-new">new</span></td>
+              <td class="num">6.10</td><td class="num">18.00</td>
+            </tr>
+            <tr>
+              <td class="code">003390</td><td>Cord belt<span class="tag-gone">not in file</span></td>
+              <td class="num">—</td><td class="num">21.00</td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="demo-foot">
+          <span>Leading zeros kept · renamed “Unit Cost” column matched to Cost</span>
+          <span>One undo step · logged as a batch</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section id="reconcile">
+    <div class="wrap">
+      <h2>Re-import without wiping anyone's work.</h2>
+      <p class="sub">Import tools stop at “submit”. Grids start at “data already loaded”. Nobody handles the weekly cycle in between: the ERP export or supplier file lands again, and your users have already edited half the rows.</p>
+      <div class="three">
+        <div class="card">
+          <span class="k">refresh &amp; reconcile</span>
+          <h3>Per-cell conflict review</h3>
+          <p>Rows match on a key column. Where a user edited a cell and the new file disagrees, they choose: keep the edit or take the file. New and missing rows are flagged, not silently added or dropped.</p>
+        </div>
+        <div class="card">
+          <span class="k">tolerant import</span>
+          <h3>Survives real files</h3>
+          <p>Header rows found and matched by name, so reordered or renamed columns land in the right place. ERP number formats (comma decimals, trailing minus, currency codes) are read, and every guess is reported. Barcodes and zero-padded SKUs stay as codes.</p>
+        </div>
+        <div class="card">
+          <span class="k">csv · tsv · xlsx · paste</span>
+          <h3>Same rules everywhere</h3>
+          <p>A file import, a refresh and a paste with a header row all go through the same matching, so a reordered ERP export pasted from Excel lands on the right columns too.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <h2>Preview the bulk edit. Then commit it. Then undo it if you have to.</h2>
+      <p class="sub">The expensive mistakes aren't single cells. They're the 4,000-row change that was 10× too big. Every bulk path in the grid is built around that.</p>
+      <div class="three">
+        <div class="card">
+          <span class="k">what-if</span>
+          <h3>See the impact first</h3>
+          <p>Stage a percent change, an amount or a set value over the selected or filtered rows. The preview shows cells and rows affected, today's total against the scenario's, and the first rows as today → after → Δ. Nothing is written until Apply.</p>
+          <div class="whatif" aria-label="Example what-if preview">
+            <div class="row h"><span>SKU</span><span>today</span><span>after</span><span>Δ</span></div>
+            <div class="row"><span>004512</span><span>34.00</span><span>35.70</span><span class="up">+1.70</span></div>
+            <div class="row"><span>004513</span><span>36.50</span><span>38.33</span><span class="up">+1.83</span></div>
+            <div class="row"><span>007710</span><span>24.50</span><span>25.73</span><span class="up">+1.23</span></div>
+          </div>
+        </div>
+        <div class="card">
+          <span class="k">change log</span>
+          <h3>Who, when, old → new</h3>
+          <p>Every committed change is logged with its source: edit, paste, fill, bulk adjust, import or refresh. Batches carry the file name and a note on why. An append-only hash chain flags entries that were altered, removed or reordered.</p>
+        </div>
+        <div class="card">
+          <span class="k">revert</span>
+          <h3>Undo that actually works</h3>
+          <p>Revert a whole batch from the log, with a plan showing what it will restore and which cells changed since. Undo history survives a reload. A bulk change is one step, not 4,000.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="compare">
+    <div class="wrap">
+      <h2>What you'd pay extra for elsewhere, plus what nobody ships.</h2>
+      <p class="sub">Compared with AG Grid, the grid most teams reach for. Based on AG Grid's public module list and docs, December 2026.</p>
+      <div class="table-scroll">
+        <table class="compare">
+          <thead>
+            <tr>
+              <th scope="col">Feature</th>
+              <th scope="col" class="c">AG Grid Community<br>(free)</th>
+              <th scope="col" class="c">AG Grid Enterprise<br>($999 / dev)</th>
+              <th scope="col" class="c ours">Ledgergrid</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="group"><td colspan="4">Spreadsheet basics</td></tr>
+            <tr><td>Sorting, filtering, inline editing, virtual scrolling</td><td class="c yes">Yes</td><td class="c yes">Yes</td><td class="c ours yes">Yes</td></tr>
+            <tr><td>Range selection and fill handle</td><td class="c no">No</td><td class="c yes">Yes</td><td class="c ours yes">Yes</td></tr>
+            <tr><td>Row grouping, aggregation, parent/child rows</td><td class="c no">No</td><td class="c yes">Yes</td><td class="c ours yes">Yes</td></tr>
+            <tr><td>Value-list (“set”) filters</td><td class="c no">No</td><td class="c yes">Yes</td><td class="c ours yes">Yes</td></tr>
+            <tr><td>Excel export</td><td class="c no">No</td><td class="c yes">Yes</td><td class="c ours yes">Yes</td></tr>
+            <tr class="group"><td colspan="4">Data safety</td></tr>
+            <tr><td>Undo / redo</td><td class="c part">10 steps, cleared by sort or filter</td><td class="c part">Same</td><td class="c ours yes">Persists across reloads</td></tr>
+            <tr><td>Pending edits committed as one batch</td><td class="c no">No</td><td class="c part">BatchEdit</td><td class="c ours yes">Yes</td></tr>
+            <tr><td>What-if preview of bulk edits</td><td class="c no">No</td><td class="c no">No</td><td class="c ours yes">Yes</td></tr>
+            <tr><td>Change log with who / when / why</td><td class="c no">No</td><td class="c no">No</td><td class="c ours yes">Yes</td></tr>
+            <tr><td>Revert a batch after it was committed</td><td class="c no">No</td><td class="c no">No</td><td class="c ours yes">Yes</td></tr>
+            <tr><td>Import with header mapping</td><td class="c no">Recipe (DIY)</td><td class="c no">Recipe (DIY)</td><td class="c ours yes">Yes</td></tr>
+            <tr><td>Refresh with per-cell conflict review</td><td class="c no">No</td><td class="c no">No</td><td class="c ours yes">Yes</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="fine">AG Grid is excellent at what it does: pivoting, integrated charts and many framework bindings, which Ledgergrid doesn't attempt. Ledgergrid is React-only and focused on editing data safely.</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <h2>Also in the box</h2>
+      <p class="sub">Built on React 19 and TanStack Table. Bring your own backend: identity and sync are interfaces you plug in, not a service you're locked into.</p>
+      <ul class="ticks">
+        <li>Two-tier grouped headers, pinned columns, resize and auto-fit</li>
+        <li>Paste a block from Excel or Sheets, by position or by header row</li>
+        <li>Copy out as TSV with a real Ctrl+C</li>
+        <li>Protected (locked) and required columns across every write path</li>
+        <li>Cross-field integrity rules and a health check before export</li>
+        <li>Calculated columns and conditional formatting</li>
+        <li>Saved views, density presets and per-table layouts</li>
+        <li>Command palette (Ctrl/Cmd+K) for every table action</li>
+        <li>Server-side row source: 100k rows queried one page at a time</li>
+        <li>Phone card view and bottom-sheet actions under 480px</li>
+        <li>Keyboard grid with screen-reader announcements; axe-checked against WCAG A/AA</li>
+        <li>CSV, Excel, JSON backup and a self-contained HTML snapshot</li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="pricing">
+    <div class="wrap">
+      <h2>Pricing (planned)</h2>
+      <p class="sub">Early-access sign-ups lock in launch pricing. Nothing is for sale yet.</p>
+      <div class="tiers">
+        <div class="tier">
+          <h3>Core</h3>
+          <div class="price">Free <small>MIT</small></div>
+          <p>The grid: sorting, filtering, editing, pinning, grouping, virtual scrolling, keyboard and screen-reader support, CSV export.</p>
+        </div>
+        <div class="tier pro">
+          <h3>Pro</h3>
+          <div class="price">from $399 <small>/ developer / year</small></div>
+          <p>Refresh and reconcile, tolerant import, what-if previews, change log and batch revert, range selection and fill handle, Excel export. A flat team price is available too, if per-seat licensing is a pain for you.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="join">
+    <div class="wrap hero-grid" style="align-items:center">
+      <div>
+        <h2>Get early access</h2>
+        <p class="sub" style="margin-bottom:0">I'm onboarding a small group of teams building back-office editing screens: pricing, inventory, master data, finance ops. Tell me what you're building and I'll reach out personally.</p>
+      </div>
+      <form class="waitlist" id="waitlist" novalidate>
+        <label for="email">Work email</label>
+        <input id="email" name="email" type="email" autocomplete="email" required placeholder="you@company.com">
+        <label for="building">What are you building with a grid? <span class="hint">(optional)</span></label>
+        <textarea id="building" name="building" placeholder="e.g. a price-list editor fed by weekly ERP exports"></textarea>
+        <label for="current">What do you use today? <span class="hint">(optional)</span></label>
+        <select id="current" name="current">
+          <option value="">Choose one</option>
+          <option>AG Grid Community</option>
+          <option>AG Grid Enterprise</option>
+          <option>MUI X Data Grid</option>
+          <option>Handsontable</option>
+          <option>TanStack Table (custom)</option>
+          <option>Something else</option>
+          <option>Nothing yet</option>
+        </select>
+        <div class="hp" aria-hidden="true">
+          <label for="website">Leave this empty</label>
+          <input id="website" name="website" tabindex="-1" autocomplete="off">
+        </div>
+        <button class="btn" type="submit" id="submit">Request early access</button>
+        <p class="status" id="status" role="status" aria-live="polite"></p>
+        <p class="fine">One email when there's something to try. No newsletter, no sharing.</p>
+      </form>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <h2>Questions</h2>
+      <details>
+        <summary>Is the audit log tamper-proof?</summary>
+        <p>Not yet. In the browser the log is an append-only hash chain that detects altered, removed or reordered entries. Someone with devtools access could rebuild it, so true tamper evidence needs the chain anchored on your server. The sync interface is designed for that, and it's on the roadmap.</p>
+      </details>
+      <details>
+        <summary>Do I need your backend?</summary>
+        <p>No. Out of the box everything persists in the browser. For real apps you plug in your own identity provider and a sync transport, and the grid stamps every change with the verified user and queues it for your API.</p>
+      </details>
+      <details>
+        <summary>Which frameworks?</summary>
+        <p>React only, built and tested on React 19. It's headless underneath (TanStack Table), so styling is yours.</p>
+      </details>
+      <details>
+        <summary>How big is the dataset it can handle?</summary>
+        <p>Rows are virtualised, and the row source queries one filtered, sorted page at a time. Measured locally: a 10k-row table mounts in about 65 ms, and one page over 100k rows queries in about 143 ms (median). Numbers from a development build on one machine; your mileage will vary.</p>
+      </details>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">Ledgergrid (working name) · early access · built by one developer who got tired of rebuilding the same import screen.</div>
+</footer>
+
+<script>
+  // Conflict picker in the hero illustration.
+  (function () {
+    var pill = document.getElementById('pill');
+    var rows = document.querySelectorAll('[data-conflict]');
+    var touched = new Set();
+    rows.forEach(function (row, index) {
+      row.querySelectorAll('button[data-pick]').forEach(function (button) {
+        button.addEventListener('click', function () {
+          row.querySelectorAll('button[data-pick]').forEach(function (other) {
+            other.setAttribute('aria-pressed', String(other === button));
+          });
+          touched.add(index);
+          var left = rows.length - touched.size;
+          pill.textContent = left === 0 ? 'Ready to apply · 1 undo step' : left + ' conflict' + (left === 1 ? '' : 's') + ' to review';
+          pill.classList.toggle('done', left === 0);
+        });
+      });
+    });
+  })();
+
+  // Waitlist: posts to /api/waitlist (a Cloudflare Pages Function in functions/).
+  (function () {
+    var form = document.getElementById('waitlist');
+    var status = document.getElementById('status');
+    var submit = document.getElementById('submit');
+    form.addEventListener('submit', function (event) {
+      event.preventDefault();
+      var email = form.email.value.trim();
+      status.className = 'status';
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        status.textContent = 'Please enter a valid email address.';
+        status.classList.add('err');
+        form.email.focus();
+        return;
+      }
+      submit.disabled = true;
+      status.textContent = 'Sending…';
+      var params = new URLSearchParams(location.search);
+      fetch('/api/waitlist', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          email: email,
+          building: form.building.value.trim(),
+          current: form.current.value,
+          website: form.website.value,
+          ref: document.referrer || '',
+          utm_source: params.get('utm_source') || '',
+          utm_campaign: params.get('utm_campaign') || ''
+        })
+      }).then(function (response) {
+        if (!response.ok) throw new Error('bad status');
+        status.textContent = "You're on the list. I'll be in touch personally.";
+        status.classList.add('ok');
+        form.reset();
+      }).catch(function () {
+        status.textContent = "That didn't go through. Please try again in a moment.";
+        status.classList.add('err');
+      }).finally(function () {
+        submit.disabled = false;
+      });
+    });
+  })();
+</script>
+</body>
+</html>
